@@ -25,6 +25,11 @@ export function useTagsEdit(
     setFieldValue(items.map((item) => item.id));
   }
 
+  function resetTagsState() {
+    setTags(srcTags ?? []);
+    setNewTags(undefined);
+  }
+
   useEffect(() => {
     setTags(srcTags ?? []);
   }, [srcTags]);
@@ -50,6 +55,7 @@ export function useTagsEdit(
             id: result.data.tagCreate.id,
             name: toCreate.name ?? "",
             aliases: [],
+            stash_ids: result.data.tagCreate.stash_ids,
           },
         ])
       );
@@ -93,6 +99,7 @@ export function useTagsEdit(
           id: p.stored_id!,
           name: p.name ?? "",
           aliases: [],
+          stash_ids: [],
         };
       })
     );
@@ -148,6 +155,7 @@ export function useTagsEdit(
   return {
     tags,
     onSetTags,
+    resetTagsState,
     tagsControl,
     updateTagsStateFromScraper,
   };

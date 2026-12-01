@@ -81,11 +81,9 @@
         "logout": "Logg ut",
         "make_primary": "Set som føretrekt",
         "merge": "Flett",
-        "merge_into": "Flett inn i",
         "migrate_scene_screenshots": "Migrer skjermbilete av scener",
         "download_anonymised": "Last ned anonymisert",
-        "disallow": "Ikkje tillat",
-        "merge_from": "Flett frå"
+        "disallow": "Ikkje tillat"
     },
     "countables": {
         "groups": "{count, plural, one {Gruppe} other {Grupper}}",
@@ -177,8 +175,7 @@
             "duration_off": "Lengdeskilnad er på {number} s",
             "duration_unknown": "Ukjend lengd",
             "fp_matches": "Lengd samsvarer",
-            "fp_matches_multi": "Lengd samsvarer med {matchCount}/{durationsLength} fingeravtrykk",
-            "phash_matches": "{count} PHashes samsvarer"
+            "fp_matches_multi": "Lengd samsvarer med {matchCount}/{durationsLength} fingeravtrykk"
         },
         "verb_submit_fp": "Send inn {fpCount, plural, one{# fingeravtrykk} other{# fingeravtrykk}}"
     },
@@ -208,7 +205,6 @@
         "last": "Siste"
     },
     "o_count": "Tal på O",
-    "o_counter": "O-teljar",
     "organized": "Organisert",
     "playdate_recorded_no": "Ingen avspelingsdato er registrert",
     "play_duration": "Avspelingslengd",

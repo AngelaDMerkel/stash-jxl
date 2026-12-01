@@ -1,5 +1,3 @@
-/* eslint-disable jsx-a11y/control-has-associated-label */
-
 import React from "react";
 import { useIntl } from "react-intl";
 import { Button } from "react-bootstrap";
@@ -17,15 +15,21 @@ import {
   FormatHeight,
   FormatPenisLength,
   FormatWeight,
+  formatYearRange,
 } from "./PerformerList";
 import TextUtils from "src/utils/text";
 import { getCountryByISO } from "src/utils/country";
 import { IColumn, ListTable } from "../List/ListTable";
+import {
+  IPerformerCardExtraCriteria,
+  PerformerCardPerformer,
+} from "./PerformerCard";
 
 interface IPerformerListTableProps {
-  performers: GQL.PerformerDataFragment[];
+  performers: PerformerCardPerformer[];
   selectedIds: Set<string>;
   onSelectChange: (id: string, selected: boolean, shiftKey: boolean) => void;
+  extraCriteria?: IPerformerCardExtraCriteria;
 }
 
 const TABLE_NAME = "performers";
@@ -34,6 +38,7 @@ export const PerformerListTable: React.FC<IPerformerListTableProps> = (
   props: IPerformerListTableProps
 ) => {
   const intl = useIntl();
+  const { extraCriteria } = props;
 
   const [updatePerformer] = usePerformerUpdate();
 
@@ -88,7 +93,7 @@ export const PerformerListTable: React.FC<IPerformerListTableProps> = (
   );
 
   const AliasesCell = (performer: GQL.PerformerDataFragment) => {
-    let aliases = performer.alias_list ? performer.alias_list.join(", ") : "";
+    const aliases = performer.alias_list ? performer.alias_list.join(", ") : "";
     return (
       <span className="ellips-data" title={aliases}>
         {aliases}
@@ -116,7 +121,7 @@ export const PerformerListTable: React.FC<IPerformerListTableProps> = (
     <span
       title={
         performer.birthdate
-          ? TextUtils.formatDate(intl, performer.birthdate ?? undefined)
+          ? TextUtils.formatFuzzyDate(intl, performer.birthdate ?? undefined)
           : ""
       }
     >
@@ -188,24 +193,42 @@ export const PerformerListTable: React.FC<IPerformerListTableProps> = (
   );
 
   const CareerLengthCell = (performer: GQL.PerformerDataFragment) => (
-    <span className="ellips-data">{performer.career_length}</span>
+    <>{formatYearRange(performer.career_start, performer.career_end) ?? ""}</>
   );
 
-  const SceneCountCell = (performer: GQL.PerformerDataFragment) => (
-    <Link to={NavUtils.makePerformerScenesUrl(performer)}>
-      <span>{performer.scene_count}</span>
+  const SceneCountCell = (performer: PerformerCardPerformer) => (
+    <Link
+      to={NavUtils.makePerformerScenesUrl(
+        performer,
+        extraCriteria?.performer,
+        extraCriteria?.scenes
+      )}
+    >
+      <span>{performer.scoped_scene_count ?? performer.scene_count}</span>
     </Link>
   );
 
-  const GalleryCountCell = (performer: GQL.PerformerDataFragment) => (
-    <Link to={NavUtils.makePerformerGalleriesUrl(performer)}>
-      <span>{performer.gallery_count}</span>
+  const GalleryCountCell = (performer: PerformerCardPerformer) => (
+    <Link
+      to={NavUtils.makePerformerGalleriesUrl(
+        performer,
+        extraCriteria?.performer,
+        extraCriteria?.galleries
+      )}
+    >
+      <span>{performer.scoped_gallery_count ?? performer.gallery_count}</span>
     </Link>
   );
 
-  const ImageCountCell = (performer: GQL.PerformerDataFragment) => (
-    <Link to={NavUtils.makePerformerImagesUrl(performer)}>
-      <span>{performer.image_count}</span>
+  const ImageCountCell = (performer: PerformerCardPerformer) => (
+    <Link
+      to={NavUtils.makePerformerImagesUrl(
+        performer,
+        extraCriteria?.performer,
+        extraCriteria?.images
+      )}
+    >
+      <span>{performer.scoped_image_count ?? performer.image_count}</span>
     </Link>
   );
 
@@ -333,19 +356,19 @@ export const PerformerListTable: React.FC<IPerformerListTableProps> = (
     },
     {
       value: "scene_count",
-      label: intl.formatMessage({ id: "scene_count" }),
+      label: intl.formatMessage({ id: "scenes" }),
       defaultShow: true,
       render: SceneCountCell,
     },
     {
       value: "gallery_count",
-      label: intl.formatMessage({ id: "gallery_count" }),
+      label: intl.formatMessage({ id: "galleries" }),
       defaultShow: true,
       render: GalleryCountCell,
     },
     {
       value: "image_count",
-      label: intl.formatMessage({ id: "image_count" }),
+      label: intl.formatMessage({ id: "images" }),
       defaultShow: true,
       render: ImageCountCell,
     },

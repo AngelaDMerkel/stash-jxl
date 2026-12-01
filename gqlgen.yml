@@ -68,6 +68,8 @@ models:
     model: github.com/stashapp/stash/internal/manager/config.ConfigDisableDropdownCreate
   ScanMetadataOptions:
     model:  github.com/stashapp/stash/internal/manager/config.ScanMetadataOptions
+  ScanFileInput:
+    model:  github.com/stashapp/stash/internal/manager.ScanFileInput
   CleanGeneratedInput:
     model: github.com/stashapp/stash/internal/manager/task.CleanGeneratedOptions
   AutoTagMetadataOptions:
@@ -139,5 +141,9 @@ models:
   ConfigResult:
     fields:
       plugins:
+        resolver: true
+  Performer:
+    fields:
+      career_length:
         resolver: true
   

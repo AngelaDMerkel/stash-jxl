@@ -1,10 +1,4 @@
-import React, {
-  MutableRefObject,
-  PropsWithChildren,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { MutableRefObject, useMemo, useRef, useState } from "react";
 import { Card, Form } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import cx from "classnames";
@@ -15,6 +9,8 @@ import { Icon } from "../Icon";
 import { faGripLines } from "@fortawesome/free-solid-svg-icons";
 import { DragSide, useDragMoveSelect } from "./dragMoveSelect";
 import { useDebounce } from "src/hooks/debounce";
+import { PatchComponent } from "src/patch";
+import { ExternalLink } from "../ExternalLink";
 
 interface ICardProps {
   className?: string;
@@ -46,8 +42,8 @@ export const calculateCardWidth = (
 ) => {
   const containerPadding = 30;
   const cardMargin = 10;
-  let maxUsableWidth = containerWidth - containerPadding;
-  let maxElementsOnRow = Math.ceil(maxUsableWidth / preferredWidth);
+  const maxUsableWidth = containerWidth - containerPadding;
+  const maxElementsOnRow = Math.ceil(maxUsableWidth / preferredWidth);
   return maxUsableWidth / maxElementsOnRow - cardMargin;
 };
 
@@ -67,7 +63,7 @@ export const useContainerDimensions = <T extends HTMLElement = HTMLDivElement>(
 
   const debouncedSetDimension = useDebounce((entry: ResizeObserverEntry) => {
     const { inlineSize: width, blockSize: height } = entry.contentBoxSize[0];
-    let difference = Math.abs(dimension.width - width);
+    const difference = Math.abs(dimension.width - width);
     // Only adjust when width changed by a significant margin. This addresses the cornercase that sees
     // the dimensions toggle back and forward when the window is adjusted perfectly such that overflow
     // is trigger then immediable disabled because of a resize event then continues this loop endlessly.
@@ -88,18 +84,25 @@ export function useCardWidth(
   zoomWidths: number[]
 ) {
   return useMemo(() => {
+    if (ScreenUtils.isMobile()) {
+      return;
+    }
+
     if (
-      !containerWidth ||
       zoomIndex === undefined ||
       zoomIndex < 0 ||
-      zoomIndex >= zoomWidths.length ||
-      ScreenUtils.isMobile()
+      zoomIndex >= zoomWidths.length
     )
       return;
 
-    let zoomValue = zoomIndex;
+    // use a default card width if we don't have the container width yet
+    if (!containerWidth) {
+      return zoomWidths[zoomIndex];
+    }
+
+    const zoomValue = zoomIndex;
     const preferredCardWidth = zoomWidths[zoomValue];
-    let fittedCardWidth = calculateCardWidth(
+    const fittedCardWidth = calculateCardWidth(
       containerWidth,
       preferredCardWidth!
     );
@@ -146,7 +149,7 @@ const DragHandle: React.FC<{
   );
 };
 
-const Controls: React.FC<PropsWithChildren<{}>> = ({ children }) => {
+const Controls: React.FC<React.PropsWithChildren<unknown>> = ({ children }) => {
   return <div className="card-controls">{children}</div>;
 };
 
@@ -164,106 +167,134 @@ const MoveTarget: React.FC<{ dragSide: DragSide }> = ({ dragSide }) => {
   );
 };
 
-export const GridCard: React.FC<ICardProps> = (props: ICardProps) => {
-  const { setInHandle, moveTarget, dragProps } = useDragMoveSelect({
-    selecting: props.selecting || false,
-    selected: props.selected || false,
-    onSelectedChanged: props.onSelectedChanged,
-    objectId: props.objectId,
-    onMove: props.onMove,
-  });
-
-  function handleImageClick(event: React.MouseEvent<HTMLElement, MouseEvent>) {
-    const { shiftKey } = event;
-
-    if (!props.onSelectedChanged) {
-      return;
-    }
-
-    if (props.selecting) {
-      props.onSelectedChanged(!props.selected, shiftKey);
-      event.preventDefault();
-      event.stopPropagation();
-    }
+function CardNavLink(props: {
+  url: string;
+  linkClassName?: string;
+  onClick: (event: React.MouseEvent<HTMLElement, MouseEvent>) => void;
+  children: React.ReactNode;
+}) {
+  const { url, linkClassName, onClick, children } = props;
+  if (/^https?:\/\//i.test(url)) {
+    return (
+      <ExternalLink href={url} className={linkClassName} onClick={onClick}>
+        {children}
+      </ExternalLink>
+    );
   }
-
-  function maybeRenderInteractiveHeatmap() {
-    if (props.interactiveHeatmap) {
-      return (
-        <img
-          loading="lazy"
-          src={props.interactiveHeatmap}
-          alt="interactive heatmap"
-          className="interactive-heatmap"
-        />
-      );
-    }
-  }
-
-  function maybeRenderProgressBar() {
-    if (
-      props.resumeTime &&
-      props.duration &&
-      props.duration > props.resumeTime
-    ) {
-      const percentValue = (100 / props.duration) * props.resumeTime;
-      const percentStr = percentValue + "%";
-      return (
-        <div title={Math.round(percentValue) + "%"} className="progress-bar">
-          <div style={{ width: percentStr }} className="progress-indicator" />
-        </div>
-      );
-    }
-  }
-
   return (
-    <Card
-      className={cx(props.className, "grid-card")}
-      onClick={handleImageClick}
-      {...dragProps}
-      style={
-        props.width && !ScreenUtils.isMobile()
-          ? { width: `${props.width}px` }
-          : {}
-      }
-    >
-      {moveTarget !== undefined && <MoveTarget dragSide={moveTarget} />}
-      <Controls>
-        {props.onSelectedChanged && (
-          <Checkbox
-            selected={props.selected}
-            onSelectedChanged={props.onSelectedChanged}
-          />
-        )}
-
-        {!!props.objectId && props.onMove && (
-          <DragHandle setInHandle={setInHandle} />
-        )}
-      </Controls>
-
-      <div className={cx(props.thumbnailSectionClassName, "thumbnail-section")}>
-        <Link
-          to={props.url}
-          className={props.linkClassName}
-          onClick={handleImageClick}
-        >
-          {props.image}
-        </Link>
-        {props.overlays}
-        {maybeRenderProgressBar()}
-      </div>
-      {maybeRenderInteractiveHeatmap()}
-      <div className="card-section">
-        <Link to={props.url} onClick={handleImageClick}>
-          <h5 className="card-section-title flex-aligned">
-            {props.pretitleIcon}
-            <TruncatedText text={props.title} lineCount={2} />
-          </h5>
-        </Link>
-        {props.details}
-      </div>
-
-      {props.popovers}
-    </Card>
+    <Link to={url} className={linkClassName} onClick={onClick}>
+      {children}
+    </Link>
   );
-};
+}
+
+export const GridCard: React.FC<ICardProps> = PatchComponent(
+  "GridCard",
+  (props: ICardProps) => {
+    const { setInHandle, moveTarget, dragProps } = useDragMoveSelect({
+      selecting: props.selecting || false,
+      selected: props.selected || false,
+      onSelectedChanged: props.onSelectedChanged,
+      objectId: props.objectId,
+      onMove: props.onMove,
+    });
+
+    function handleImageClick(
+      event: React.MouseEvent<HTMLElement, MouseEvent>
+    ) {
+      const { shiftKey } = event;
+
+      if (!props.onSelectedChanged) {
+        return;
+      }
+
+      if (props.selecting) {
+        props.onSelectedChanged(!props.selected, shiftKey);
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+
+    function maybeRenderInteractiveHeatmap() {
+      if (props.interactiveHeatmap) {
+        return (
+          <img
+            loading="lazy"
+            src={props.interactiveHeatmap}
+            alt="interactive heatmap"
+            className="interactive-heatmap"
+          />
+        );
+      }
+    }
+
+    function maybeRenderProgressBar() {
+      if (
+        props.resumeTime &&
+        props.duration &&
+        props.duration > props.resumeTime
+      ) {
+        const percentValue = (100 / props.duration) * props.resumeTime;
+        const percentStr = percentValue + "%";
+        return (
+          <div title={Math.round(percentValue) + "%"} className="progress-bar">
+            <div style={{ width: percentStr }} className="progress-indicator" />
+          </div>
+        );
+      }
+    }
+
+    return (
+      <Card
+        className={cx(props.className, "grid-card")}
+        onClick={handleImageClick}
+        {...dragProps}
+        style={
+          props.width && !ScreenUtils.isMobile()
+            ? { width: `${props.width}px` }
+            : {}
+        }
+      >
+        {moveTarget !== undefined && <MoveTarget dragSide={moveTarget} />}
+        <Controls>
+          {props.onSelectedChanged && (
+            <Checkbox
+              selected={props.selected}
+              onSelectedChanged={props.onSelectedChanged}
+            />
+          )}
+
+          {!!props.objectId && props.onMove && (
+            <DragHandle setInHandle={setInHandle} />
+          )}
+        </Controls>
+
+        <div
+          className={cx(props.thumbnailSectionClassName, "thumbnail-section")}
+        >
+          <CardNavLink
+            url={props.url}
+            linkClassName={props.linkClassName}
+            onClick={handleImageClick}
+          >
+            {props.image}
+          </CardNavLink>
+          {props.overlays}
+          {maybeRenderProgressBar()}
+        </div>
+        {maybeRenderInteractiveHeatmap()}
+        <div className="card-section">
+          <CardNavLink url={props.url} onClick={handleImageClick}>
+            <h5 className="card-section-title flex-aligned">
+              {props.pretitleIcon}
+              <TruncatedText text={props.title} lineCount={2} />
+            </h5>
+          </CardNavLink>
+          {props.details}
+        </div>
+
+        {props.popovers}
+      </Card>
+    );
+  }
+);

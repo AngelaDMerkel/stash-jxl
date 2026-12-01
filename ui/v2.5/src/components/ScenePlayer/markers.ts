@@ -1,4 +1,6 @@
-import videojs, { VideoJsPlayer } from "video.js";
+import videojs from "video.js";
+import type VideoJsPlayer from "video.js/dist/types/player";
+import type Plugin from "video.js/dist/types/plugin";
 import CryptoJS from "crypto-js";
 
 export interface IMarker {
@@ -8,11 +10,7 @@ export interface IMarker {
   primaryTag: { name: string };
 }
 
-interface IMarkersOptions {
-  markers?: IMarker[];
-}
-
-class MarkersPlugin extends videojs.getPlugin("plugin") {
+class MarkersPlugin extends (videojs.getPlugin("plugin") as typeof Plugin) {
   private markers: IMarker[] = [];
   private markerDivs: {
     dot?: HTMLDivElement;
@@ -86,11 +84,7 @@ class MarkersPlugin extends videojs.getPlugin("plugin") {
     markerSet.dot.toggleAttribute("marker-tooltip-shown", true);
 
     // Set background color based on tag (if available)
-    if (
-      marker.primaryTag &&
-      marker.primaryTag.name &&
-      this.tagColors[marker.primaryTag.name]
-    ) {
+    if (marker.primaryTag?.name && this.tagColors[marker.primaryTag.name]) {
       markerSet.dot.style.backgroundColor =
         this.tagColors[marker.primaryTag.name];
     }
@@ -130,7 +124,7 @@ class MarkersPlugin extends videojs.getPlugin("plugin") {
     marker: IMarker,
     layer: number,
     duration: number,
-    seekBar: Element,
+    _seekBar: Element,
     parent: Element
   ) {
     if (!marker.end_seconds) return;
@@ -142,27 +136,28 @@ class MarkersPlugin extends videojs.getPlugin("plugin") {
     const rangeDiv = videojs.dom.createEl("div") as HTMLDivElement;
     rangeDiv.className = "vjs-marker-range";
 
-    // start/end percent is relative to the parent element, which is the vjs-progress-control
-    // vjs-progress-control has 15px margins on each side
-    const left = seekBar.clientWidth * (marker.seconds / duration) + 15;
+    // Use percentage-based positioning for proper scaling in fullscreen mode
+    // The range marker is inside vjs-progress-control, but needs to align with
+    // vjs-progress-holder which has 15px margins on each side.
+    // We use calc() to combine percentage positioning with the fixed margin offset.
+    const startPercent = (marker.seconds / duration) * 100;
+    const widthPercent =
+      ((marker.end_seconds - marker.seconds) / duration) * 100;
 
-    // minimum width of 8px
-    const width = Math.max(
-      seekBar.clientWidth * ((marker.end_seconds - marker.seconds) / duration),
-      8
-    );
+    // left: 15px margin + percentage of the progress holder width
+    // Since progress-holder has margin: 0 15px, we need calc(15px + X% of remaining width)
+    // The progress-holder width is (100% - 30px), so the actual left position is:
+    // 15px + startPercent% * (100% - 30px) = 15px + startPercent% * 100% - startPercent% * 30px
+    rangeDiv.style.left = `calc(15px + ${startPercent}% - ${
+      startPercent * 0.3
+    }px)`;
 
-    rangeDiv.style.left = `${left}px`;
-    rangeDiv.style.width = `${width}px`;
+    rangeDiv.style.width = `calc(${widthPercent}% - ${widthPercent * 0.3}px)`;
     rangeDiv.style.bottom = `${layer * this.layerHeight}px`; // Adjust height based on layer
     rangeDiv.style.display = "none"; // Initially hidden
 
     // Set background color based on tag (if available)
-    if (
-      marker.primaryTag &&
-      marker.primaryTag.name &&
-      this.tagColors[marker.primaryTag.name]
-    ) {
+    if (marker.primaryTag?.name && this.tagColors[marker.primaryTag.name]) {
       rangeDiv.style.backgroundColor = this.tagColors[marker.primaryTag.name];
     }
 
@@ -410,7 +405,7 @@ class MarkersPlugin extends videojs.getPlugin("plugin") {
     const q = v * (1 - f * s);
     const t = v * (1 - (1 - f) * s);
 
-    let r, g, b;
+    let r: number, g: number, b: number;
     switch (i % 6) {
       case 0:
         r = v;
@@ -460,13 +455,9 @@ class MarkersPlugin extends videojs.getPlugin("plugin") {
 
 videojs.registerPlugin("markers", MarkersPlugin);
 
-/* eslint-disable @typescript-eslint/naming-convention */
-declare module "video.js" {
-  interface VideoJsPlayer {
+declare module "video.js/dist/types/player" {
+  export default interface Player {
     markers: () => MarkersPlugin;
-  }
-  interface VideoJsPlayerPluginOptions {
-    markers?: IMarkersOptions;
   }
 }
 

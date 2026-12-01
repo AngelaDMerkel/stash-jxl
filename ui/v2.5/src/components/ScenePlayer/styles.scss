@@ -1,6 +1,5 @@
 @import "video.js/dist/video-js.css";
 @import "videojs-mobile-ui/dist/videojs-mobile-ui.css";
-@import "videojs-seek-buttons/dist/videojs-seek-buttons.css";
 @import "@silvermine/videojs-chromecast/dist/silvermine-videojs-chromecast.css";
 @import "@silvermine/videojs-airplay/dist/silvermine-videojs-airplay.css";
 
@@ -20,6 +19,7 @@ $sceneTabWidth: 450px;
 
   &.portrait .video-wrapper {
     height: 177.78vw;
+    max-height: calc(100vh - #{$menuHeight});
   }
 }
 
@@ -98,6 +98,57 @@ $sceneTabWidth: 450px;
   .vjs-chromecast-button .vjs-icon-placeholder {
     height: 1.6em;
     width: 1.6em;
+  }
+
+  .vjs-autostart-button {
+    cursor: pointer;
+
+    &.vjs-icon-play-circle::before {
+      align-items: center;
+      background-color: rgba(255, 255, 255, 0.9);
+      border-radius: 50%;
+      color: rgba(80, 80, 80, 0.9);
+      content: "\f101";
+      font-size: 1em;
+      line-height: 1;
+      margin-left: 1rem;
+      padding: 0.3em;
+      position: relative;
+      z-index: 2;
+    }
+
+    &.vjs-icon-cancel::before {
+      align-items: center;
+      background-color: rgba(80, 80, 80, 0.9);
+      border-radius: 50%;
+      color: #fff;
+      content: "\f103";
+      font-size: 1em;
+      line-height: 1;
+      margin-right: 1rem;
+      padding: 0.3em;
+      position: relative;
+      z-index: 2;
+    }
+
+    &.vjs-icon-play-circle::after,
+    &.vjs-icon-cancel::after {
+      background-color: rgb(255 255 255 / 70%);
+      border-radius: 8px;
+      content: "";
+      height: 2.5rem;
+      left: 50%;
+      opacity: 0.7;
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%) rotate(90deg);
+      width: 1rem;
+      z-index: 1;
+    }
+
+    &:hover {
+      text-shadow: 0 0 1em rgba(255, 255, 255, 0.75);
+    }
   }
 
   .vjs-touch-overlay .vjs-play-control {
@@ -224,7 +275,8 @@ $sceneTabWidth: 450px;
     }
 
     .vjs-button > .vjs-icon-placeholder::before {
-      content: "\f110";
+      // cog in the video.js 8 icon font
+      content: "\f114";
       font-family: VideoJS;
     }
 
@@ -271,6 +323,7 @@ $sceneTabWidth: 450px;
     border-radius: 2px;
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
     height: 8px;
+    min-width: 8px;
     position: absolute;
     transform: translateY(-28px);
     transition: none;
@@ -295,18 +348,6 @@ $sceneTabWidth: 450px;
 
   .vjs-text-track-settings select {
     background: #fff;
-  }
-
-  .vjs-seek-button.skip-back span.vjs-icon-placeholder::before {
-    -ms-transform: none;
-    -webkit-transform: none;
-    transform: none;
-  }
-
-  .vjs-seek-button.skip-forward span.vjs-icon-placeholder::before {
-    -ms-transform: scale(-1, 1);
-    -webkit-transform: scale(-1, 1);
-    transform: scale(-1, 1);
   }
 
   @media (pointer: coarse) {
@@ -338,14 +379,22 @@ $sceneTabWidth: 450px;
       }
 
       // hide the regular seek buttons on touch screens
-      .vjs-control-bar .vjs-seek-button {
+      .vjs-control-bar .vjs-skip-backward-10,
+      .vjs-control-bar .vjs-skip-forward-10 {
+        display: none;
+      }
+    }
+  }
+  @media (max-width: 576px) {
+    .vjs-control-bar {
+      .vjs-autostart-button {
         display: none;
       }
     }
   }
 
   // make controls a little more compact on smaller screens
-  @media (max-width: 576px) {
+  @media (max-width: 768px) {
     .vjs-control-bar {
       .vjs-control {
         width: 2.5em;
@@ -420,6 +469,24 @@ $sceneTabWidth: 450px;
 
 .scene-player-container {
   padding-right: 15px;
+}
+
+.scene-player-no-file {
+  align-items: center;
+  background-color: #000;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  color: $text-muted;
+  display: flex;
+  justify-content: center;
+
+  // keep the message readable on top of bright cover images
+  span {
+    background-color: rgba(0, 0, 0, 0.7);
+    border-radius: 0.25rem;
+    padding: 0.5rem 1rem;
+  }
 }
 
 .scrubber-wrapper {
@@ -588,6 +655,7 @@ $sceneTabWidth: 450px;
 @media (min-width: 1200px) {
   .scene-tabs {
     flex: 0 0 $sceneTabWidth;
+    max-height: calc(100vh - 4rem);
     max-width: $sceneTabWidth;
     overflow: auto;
 

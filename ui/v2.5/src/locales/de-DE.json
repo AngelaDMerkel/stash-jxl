@@ -3,7 +3,7 @@
         "add": "Hinzufügen",
         "add_directory": "Ordner hinzufügen",
         "add_entity": "Füge {entityType} hinzu",
-        "add_to_entity": "Hinzufügen zu {entityType}",
+        "add_to_entity": "Hinzufügen zu {entity}",
         "allow": "Erlauben",
         "allow_temporarily": "Vorübergehend erlauben",
         "anonymise": "Anonymisieren",
@@ -23,7 +23,7 @@
         "create": "Erstellen",
         "create_chapters": "Kapitel erstellen",
         "create_entity": "Erstelle {entityType}",
-        "create_marker": "Erstelle Markierung",
+        "create_marker": "Markierung erstellen",
         "created_entity": "{entity_type} erstellt: {entity_name}",
         "customise": "Anpassen",
         "delete": "Löschen",
@@ -34,7 +34,7 @@
         "disallow": "Nicht erlauben",
         "download": "Herunterladen",
         "download_anonymised": "Anonymisiert herunterladen",
-        "download_backup": "Lade Backup herunter",
+        "download_backup": "Backup herunterladen",
         "edit": "Bearbeiten",
         "edit_entity": "Bearbeiten {entityType}",
         "export": "Exportieren",
@@ -58,8 +58,6 @@
         "logout": "Ausloggen",
         "make_primary": "Als Primärquelle festlegen",
         "merge": "Zusammenführen",
-        "merge_from": "Zusammenführen aus",
-        "merge_into": "Zusammenführen in",
         "migrate_blobs": "Blobs migrieren",
         "migrate_scene_screenshots": "Szenen-Screenshots migrieren",
         "next_action": "Nächste",
@@ -87,7 +85,7 @@
         "scan": "Scannen",
         "scrape": "Scrapen",
         "scrape_query": "Scrape Anfrage",
-        "scrape_scene_fragment": "An Bruchstück scrapen",
+        "scrape_scene_fragment": "Fragment scrapen",
         "scrape_with": "Scrape mit…",
         "search": "Suchen",
         "select_all": "Alle auswählen",
@@ -95,7 +93,7 @@
         "select_folders": "Ordner auswählen",
         "select_none": "Nichts auswählen",
         "selective_auto_tag": "Automatisch selektiv taggen",
-        "selective_clean": "Selektive Reinigung",
+        "selective_clean": "Selektives Aufräumen",
         "selective_scan": "Selektiv scannen",
         "set_as_default": "Als Voreinstellung festlegen",
         "set_back_image": "Rückseite…",
@@ -135,7 +133,7 @@
         "add_o": "O hinzufügen",
         "add_play": "Abspielen hinzufügen",
         "clear_date_data": "Datum-Eintrag löschen",
-        "assign_stashid_to_parent_studio": "Stash ID existierendem Elternstudio hinzufügen und Metadaten aktualisieren",
+        "assign_stashid_to_parent_studio": "Stash ID zu existierendem Übergeordnetem Studio hinzufügen und Metadaten aktualisieren",
         "set_cover": "Als Titelbild setzen",
         "reset_cover": "Titelbild zurücksetzen",
         "remove_from_containing_group": "Von Gruppe entfernen",
@@ -149,9 +147,20 @@
             "open": "Seitenleiste öffnen"
         },
         "show_count_results": "Zeige {count} Ergebnisse",
-        "show_results": "Ergebnisse anzeigen",
+        "show_results": "Resultate anzeigen",
         "load_filter": "Filter laden",
-        "load": "Laden"
+        "load": "Laden",
+        "create_new": "Neu erstellen",
+        "add_stash_id": "Stash ID hinzufügen",
+        "save_and_new": "Speichern & Neu",
+        "invert_selection": "Invertiere Auswahl",
+        "select_directory": "Ordner Auswählen",
+        "from_clipboard": "Aus Zwischenablage",
+        "reveal_in_file_manager": "Im Dateimanager anzeigen",
+        "selective_generate": "Selektives Generieren",
+        "create_parent_tag": "Übergeordnetes Tag erstellen",
+        "exclude_lowercase": "Ausschließen",
+        "set_as_performer_image": "Als Darstellerbild festlegen"
     },
     "actions_name": "Aktionen",
     "age": "Alter",
@@ -197,13 +206,15 @@
             "set_cover_label": "Setze Cover-Bild",
             "set_tag_desc": "Hänge Tags der Szene an, entweder durch Überschreiben oder Zusammenführen mit bereits angehängten Tags.",
             "set_tag_label": "Tags anhängen",
-            "show_male_desc": "Auswahl ob männliche Darsteller der Szene hinzugefügt werden können.",
-            "show_male_label": "Männliche Darsteller anzeigen",
             "source": "Quelle",
             "mark_organized_label": "Beim speichern als organisiert markieren",
             "mark_organized_desc": "Markiere die Szene nach dem klicken auf Speichern als organisiert.",
             "errors": {
                 "blacklist_duplicate": "Blacklist item duplizieren"
+            },
+            "performer_genders": {
+                "heading": "Darsteller-Geschlechter",
+                "description": "Darsteller mit diesem Geschlecht werden angezeigt, wenn Szenen getaggt werden."
             }
         },
         "noun_query": "Anfrage",
@@ -213,19 +224,23 @@
             "fp_found": "{fpCount, plural, =0 {Keine neuen Fingerabdruckübereinstimmungen gefunden} other {# neue Fingerabdruckübereinstimmungen gefunden}}",
             "fp_matches": "Übereinstimmung der Laufzeit",
             "fp_matches_multi": "Laufzeit stimmt mit {matchCount}/{durationsLength} Fingerabdrücken überein",
-            "hash_matches": "Übereinstimmung bei {hash_type}",
+            "hash_matches": "{count, plural, one {# {hash_type}-Übereinstimmung} other {# {hash_type}-Übereinstimmungen}}",
             "match_failed_already_tagged": "Szene bereits getagged",
             "match_failed_no_result": "Keine Übereinstimmungen gefunden",
             "match_success": "Szene erfolgreich getagged",
-            "phash_matches": "{count} PHashes übereinstimmung",
-            "unnamed": "Unbenannt"
+            "unnamed": "Unbenannt",
+            "hash_submissions": "{count, plural, one {# Einreichung} other {# Einreichungen}}"
         },
         "verb_match_fp": "Fingerabdrücke zuordnen",
         "verb_matched": "zugeordnet",
         "verb_scrape_all": "Alles Scrapen",
         "verb_submit_fp": "Übermittele {fpCount, plural, one{# Fingerabdruck} other{# Fingerabdrücke}}",
         "verb_toggle_config": "{toggle} {configuration}",
-        "verb_toggle_unmatched": "{toggle} nicht zugeordnete Szenen"
+        "verb_toggle_unmatched": "{toggle} nicht zugeordnete Szenen",
+        "verb_add_as_alias": "Füge Spitzname als Alias hinzu",
+        "verb_link_existing": "Link zu bereits existierendem",
+        "verb_match_tag": "Tag zuordnen",
+        "verb_scrape_selected": "Ausgewählte Scrapen"
     },
     "config": {
         "about": {
@@ -233,14 +248,14 @@
             "build_time": "Zeitpunkt des Builds:",
             "check_for_new_version": "Suche nach Updates",
             "latest_version": "Aktuellste Version",
-            "latest_version_build_hash": "Neuester Build Hash:",
+            "latest_version_build_hash": "Aktuellster Build Hash:",
             "new_version_notice": "[NEU]",
             "release_date": "Veröffentlichungsdatum:",
-            "stash_discord": "Komm in unseren {url} Kanal",
-            "stash_home": "Stash ist beheimatet auf {url}",
-            "stash_open_collective": "Unterstütze uns über {url}",
-            "stash_wiki": "Stash {url} Seite",
-            "version": "Version"
+            "stash_home": "Besuche Stash auf {url}",
+            "stash_wiki": "Wirf einen Blick auf die {url}-Website von Stash.",
+            "version": "Version",
+            "stash_community": "Trete unserem {forumUrl} oder {discordUrl} Community Server bei.",
+            "support_us": "Unterstütze uns auf {openCollectiveUrl} oder {githubSponsorsUrl}."
         },
         "application_paths": {
             "heading": "Anwendungspfade"
@@ -278,7 +293,7 @@
             "until_restart": "bis Neustart",
             "video_sort_order": "Standard-Videosortierreihenfolge",
             "video_sort_order_desc": "Reihenfolge, in der Videos standardmäßig sortiert werden.",
-            "server_port": "Server Port",
+            "server_port": "Serverport",
             "server_port_desc": "Port, auf dem der DLNA Server laufen soll. Benötigt nach einer Änderung einen DLNA Neustart."
         },
         "general": {
@@ -288,7 +303,7 @@
                 "authentication": "Authentifizierung",
                 "clear_api_key": "API-Schlüssel löschen",
                 "credentials": {
-                    "description": "Anmeldedaten, um den Zugriff auf den Stash einzuschränken.",
+                    "description": "Anmeldedaten, um den Zugriff auf Stash einzuschränken.",
                     "heading": "Anmeldedaten"
                 },
                 "generate_api_key": "API-Schlüssel erzeugen",
@@ -304,36 +319,38 @@
                 "password_desc": "Passwort für den Zugriff auf Stash. Feld leer lassen, um Benutzerauthentifizierung zu deaktivieren",
                 "stash-box_integration": "Stash-box Einbindung",
                 "username": "Benutzername",
-                "username_desc": "Benutzername für den Zugriff auf Stash. Feld leer lassen, um Benutzerauthentifizierung zu deaktivieren"
+                "username_desc": "Benutzername für den Zugriff auf Stash. Feld leer lassen, um Benutzerauthentifizierung zu deaktivieren",
+                "log_file_max_size": "Maximale Log Größe",
+                "log_file_max_size_desc": "Maximale Größe, in Megabytes, von den Log Files bevor es komprimiert wird. 0MB ist deaktiviert. Benötigt Neustart."
             },
             "backup_directory_path": {
-                "description": "Verzeichnisspeicherort für SQLite-Datenbankdateisicherungen",
-                "heading": "Backup-Verzeichnispfad"
+                "description": "Verzeichnis für Sicherungen der SQLite-Datenbankdatei.",
+                "heading": "Sicherungsverzeichnis"
             },
             "blobs_path": {
                 "description": "Der Ort auf dem Dateisystem an dem die Binärdaten gespeichert werden. Wird nur angewendet, wenn der Binärdaten Speichertyp auf Dateisystem eingestellt ist. ACHTUNG: Eine Änderung des Pfades erfordert das manuelle Verschieben von bereits existierenden Daten.",
                 "heading": "Binärdaten Dateisystem-Pfad"
             },
             "blobs_storage": {
-                "description": "Der Ort an dem Binärdaten wie Szenencover, Darsteller-, Studio- und Tag-Bilder bespeichert werden. Nach einer Änderung müssen die bereits existierenden Daten mit der Blobs migrieren Aufgabe migriert werden. Siehe Aufgaben-Seite für Migrierungen.",
+                "description": "Der Ort an dem Binärdaten wie Szenencover, Darsteller-, Studio- und Tag-Bilder bespeichert werden. Nach einer Änderung müssen die bereits existierenden Daten mit der \"Blobs migrieren\"-Aufgabe migriert werden. Siehe Aufgaben-Seite für Migrierungen.",
                 "heading": "Binärdaten Speichertyp"
             },
             "cache_location": "Verzeichnis für den Cache. Notwendig falls Streaming mit HLS (wie auf Apple Geräten üblich) oder DASH erfolgt.",
-            "cache_path_head": "Cache Pfad",
+            "cache_path_head": "Cachepfad",
             "calculate_md5_and_ohash_desc": "Berechne MD5 Prüfsumme zusätzlich zu oshash. Aktivierung führt dazu, dass erstmalige Scans mehr Zeit benötigen. Dateibenennungshash muss auf oshash gesetzt sein, um Berechnung des MD5 zu unterbinden.",
             "calculate_md5_and_ohash_label": "Berechne MD5 für Videodateien",
             "check_for_insecure_certificates": "Überprüfe auf unsichere Zertifikate",
             "check_for_insecure_certificates_desc": "Manche Seiten nutzen unsichere SSL Zertifikate. Wenn diese Option nicht ausgewählt ist, überspringt der Scraper die Überprüfung und erlaubt das Scrapen dieser Seiten. Entfernen Sie das Häkchen, falls Sie Zertifikatsfehler beim Scrapen erhalten.",
             "chrome_cdp_path": "Chrome CDP Pfad",
             "chrome_cdp_path_desc": "Dateipfad zur Chrome Executable oder einer externen Adresse (beginnend mit http:// oder https://, bspw. http://localhost:9222/json/version) die auf eine Chrome Instanz zeigt.",
-            "create_galleries_from_folders_desc": "Wenn ausgewählt, erzeuge standardmäßig Galerien aus Verzeichnissen, welche Bilder enthalten. Erstellen Sie eine Datei .forcegallery oder .nogallery in dem Ordner, um das Verhalten für diesen zu erzwingen/unterdrücken.",
+            "create_galleries_from_folders_desc": "Wenn aktiviert, werden aus Ordnern mit Bildern standardmäßig Galerien erzeugt. Das Anlegen einer Datei namens .forcegallery oder .nogallery in einem Ordner überschreibt diese Einstellung.",
             "create_galleries_from_folders_label": "Erzeuge Galerien aus Verzeichnissen mit Bilder darin",
             "database": "Datenbank",
-            "db_path_head": "Datenbank Pfad",
+            "db_path_head": "Datenbankpfad",
             "directory_locations_to_your_content": "Verzeichnis zu Ihren Inhalten",
-            "excluded_image_gallery_patterns_desc": "Reguläre Ausdrücke für Dateinamen/Pfade von Bildern/Galerien, welche von Scans ausgeschlossen werden und beim Aufräumen der Datenbank berücksichtigt werden sollen",
+            "excluded_image_gallery_patterns_desc": "Reguläre Ausdrücke für Dateinamen/Pfade von Bildern/Galerien, welche von Scans ausgeschlossen werden und beim Aufräumen der Datenbank berücksichtigt werden sollen.",
             "excluded_image_gallery_patterns_head": "Schema für ausgeschlossene Bilder/Galerien",
-            "excluded_video_patterns_desc": "Reguläre Ausdrücke für Dateinamen/Pfade von Videos, welche von Scans ausgeschlossen werden und beim Aufräumen der Datenbank berücksichtigt werden sollen",
+            "excluded_video_patterns_desc": "Reguläre Ausdrücke für Dateinamen/Pfade von Videos, welche von Scans ausgeschlossen werden und beim Aufräumen der Datenbank berücksichtigt werden sollen.",
             "excluded_video_patterns_head": "Schema für ausgeschlossene Videos",
             "ffmpeg": {
                 "hardware_acceleration": {
@@ -369,16 +386,16 @@
                     "description": "Pfad zu ffmpeg.exe (nicht nur der Ordner). Wenn nicht angegeben wird ffmpeg.exe aus der Umgebungsvariable $PATH, dem Konfigurationsverzeichnis oder aus $HOME/.stash aufgelöst"
                 },
                 "ffprobe_path": {
-                    "description": "Pfad zu ffprobe.exe (nicht nur der Ordner). Wenn nicht angegeben wird ffprobe.exe aus der Umgebungsvariable $PATH, dem Konfigurationsverzeichnis oder aus $HOME/.stash aufgelöst",
+                    "description": "Pfad zu ffprobe.exe (nicht nur der Ordner). Wenn nicht angegeben wird ffprobe.exe aus der Umgebungsvariable $PATH, dem Konfigurationsverzeichnis oder aus $HOME/.stash aufgelöst.",
                     "heading": "FFprobe.exe Pfad"
                 }
             },
             "funscript_heatmap_draw_range": "Reichweite in generierte Heatmaps einbeziehen",
             "funscript_heatmap_draw_range_desc": "Zeichnet den Bewegungsbereich auf der y-Achse der erzeugten Heatmap. Vorhandene Heatmaps müssen nach der Änderung neu generiert werden.",
-            "gallery_cover_regex_desc": "Regulärer Ausdruck, verwendet um ein Bild als Galerietitelbild zu identifiziert",
+            "gallery_cover_regex_desc": "Regulärer Ausdruck, der verwendet wird um ein Bild als Galerietitelbild zu identifizieren.",
             "gallery_cover_regex_label": "Schema für Galerietitelbilder",
             "gallery_ext_desc": "Durch Kommas getrennte Liste von Dateiformaten, welche als Galeriecontainer gelesen werden sollen.",
-            "gallery_ext_head": "Galeriecontainer Dateiformate",
+            "gallery_ext_head": "Galerie-ZIP Dateiendung",
             "generated_file_naming_hash_desc": "Verwende MD5 oder oshash für die Benennung der generierten Dateien. Um dies zu ändern, müssen für alle Szenen der entsprechende MD5/oshash berechnet werden. Nachdem dieser Wert geändert wurde, müssen vorhandene generierte Dateien migriert oder neu generiert werden. Siehe Aufgabenseite für die Migration.",
             "generated_file_naming_hash_head": "Dateinamen-Hash für generierte Dateien",
             "generated_files_location": "Verzeichnisspeicherort für die generierten Dateien (Markierungen, Vorschauen, Sprites usw.)",
@@ -386,16 +403,16 @@
             "hashing": "Hashwertberechnung",
             "heatmap_generation": "Funscript Heatmap Erzeugung",
             "image_ext_desc": "Durch Kommas getrennte Liste von Dateierweiterungen, die als Bilder identifiziert werden.",
-            "image_ext_head": "Bilderweiterungen",
+            "image_ext_head": "Bild-Dateiendungen",
             "include_audio_desc": "Binde Audiostream bei der Erstellung der Videovorschau ein.",
             "include_audio_head": "Audio einbeziehen",
             "logging": "Protokollierung",
-            "maximum_streaming_transcode_size_desc": "Maximale Größe für transcodierte Streams",
+            "maximum_streaming_transcode_size_desc": "Maximale Größe für transcodierte Streams.",
             "maximum_streaming_transcode_size_head": "Maximale Streaming-Transcode-Größe",
-            "maximum_transcode_size_desc": "Maximale Größe für generierte Transcodes",
+            "maximum_transcode_size_desc": "Maximale Größe für generierte Transcodierungen.",
             "maximum_transcode_size_head": "Maximale Transcodierungsgröße",
             "metadata_path": {
-                "description": "Verzeichnis das bei einem vollständigen Export oder Import genutzt wird",
+                "description": "Verzeichnis das bei einem vollständigen Export oder Import genutzt wird.",
                 "heading": "Metadatenpfad"
             },
             "number_of_parallel_task_for_scan_generation_desc": "Für die automatische Erkennung auf 0 setzen. Warnung: Mehr Aufgaben auszuführen, als erforderlich ist, um eine CPU-Auslastung von 100 % zu erreichen, verringert die Leistung und verursacht möglicherweise andere Probleme.",
@@ -403,13 +420,13 @@
             "parallel_scan_head": "Paralleler Scan/Generierung",
             "preview_generation": "Vorschau-Generierung",
             "python_path": {
-                "description": "Ort der Python-Programmdatei. Wird für Script-Scraper und Plugins verwendet. Wenn leer, wird python aus der Umgebung aufgelöst",
+                "description": "Ort der Python-Programmdatei. Wird für Script-Scraper und Plugins verwendet. Wenn leer, wird Python aus der Umgebung aufgelöst.",
                 "heading": "Python Pfad"
             },
-            "scraper_user_agent": "Scraper-Benutzeragent",
-            "scraper_user_agent_desc": "User-Agent-String, der während Scrape-HTTP-Anfragen verwendet wird",
+            "scraper_user_agent": "Scraper-User-Agent",
+            "scraper_user_agent_desc": "User-Agent-String, der bei HTTP-Anfragen von Scrapern verwendet wird.",
             "scrapers_path": {
-                "description": "Verzeichnis für die Konfigurationsdateien des Scrapers",
+                "description": "Verzeichnis für die Konfigurationsdateien des Scrapers.",
                 "heading": "Scraper Pfad"
             },
             "scraping": "Durchsuchen",
@@ -419,16 +436,35 @@
             "video_head": "Video",
             "plugins_path": {
                 "heading": "Dateipfad für Plugins",
-                "description": "Speicherort der Plugin-Konfigurationsdateien"
-            }
+                "description": "Speicherort der Plugin-Konfigurationsdateien."
+            },
+            "delete_trash_path": {
+                "description": "Pfad in den gelöschte Dateien verschoben, anstatt dauerhaft gelöscht werden. Freilassen, um Dateien permanent zu löschen.",
+                "heading": "Papierkorbverzeichnis"
+            },
+            "sprite_generation_head": "Sprite-Generierung",
+            "sprite_interval_desc": "Zeit zwischen jedem generierten Sprite in Sekunden.",
+            "sprite_interval_head": "Sprite-Intervall",
+            "sprite_maximum_desc": "Maximale Anzahl von Sprites, die für eine Szene generiert werden sollen. Auf 0 setzen, um die Begrenzung zu deaktivieren.",
+            "sprite_maximum_head": "Maximale Sprites",
+            "sprite_minimum_desc": "Mindestanzahl der für eine Szene zu generierenden Sprites",
+            "sprite_minimum_head": "Minimale Sprites",
+            "sprite_screenshot_size_desc": "Gewünschte Größe jedes Sprites in Pixeln.",
+            "sprite_screenshot_size_head": "Sprite-Größe",
+            "use_custom_sprite_interval_head": "Nutze ein benutzerdefiniertes Sprite-Intervall",
+            "use_custom_sprite_interval_desc": "Aktiviere das benutzerdefinierte Sprite-Intervall gemäß den folgenden Einstellungen.",
+            "default_marker_preview_duration_desc": "Dauer in Sekunden für Vorschauen von Markierungen ohne Endzeit. Muss größer als 0 sein.",
+            "default_marker_preview_duration_head": "Standarddauer der Vorschau von Markierungen",
+            "max_marker_preview_duration_desc": "Maximale Dauer in Sekunden für Vorschauen von Markierungen. 0 deaktiviert die Begrenzung.",
+            "max_marker_preview_duration_head": "Maximale Dauer der Vorschau von Markierungen"
         },
         "library": {
             "exclusions": "Ausnahmen",
             "gallery_and_image_options": "Galerie- und Bildoptionen",
-            "media_content_extensions": "Erweiterungen für Medieninhalte"
+            "media_content_extensions": "Dateiendungen für Medieninhalte"
         },
         "logs": {
-            "log_level": "Protokolllevel"
+            "log_level": "Protokollstufe"
         },
         "plugins": {
             "hooks": "Einbindungen",
@@ -439,8 +475,8 @@
         "scraping": {
             "entity_metadata": "{entityType} Metadaten",
             "entity_scrapers": "{entityType} Scraper",
-            "excluded_tag_patterns_desc": "Reguläre Audrücke von Tags zum Ausschließen von Scraping Ergebnissen",
-            "excluded_tag_patterns_head": "Tag Muster ausschließen",
+            "excluded_tag_patterns_desc": "Reguläre Ausdrücke für Tag-Namen, die aus Scraping-Ergebnissen ausgeschlossen werden.",
+            "excluded_tag_patterns_head": "Ausgeschlossene Tag-Muster",
             "scraper": "Scraper",
             "scrapers": "Scraper",
             "search_by_name": "Suche nach Name",
@@ -458,7 +494,7 @@
             "name": "Name",
             "title": "Stash-Box-Endpunkte",
             "max_requests_per_minute": "Max requests pro Minute",
-            "max_requests_per_minute_description": "Verwendet default Wert  {defaultValue} wenn auf 0 gesetzt"
+            "max_requests_per_minute_description": "Verwendet Standardwert {defaultValue}, wenn auf 0 gesetzt"
         },
         "system": {
             "transcoding": "Transcodierung"
@@ -470,13 +506,16 @@
             "anonymising_database": "Anonymisiere Datenbank",
             "auto_tag": {
                 "auto_tagging_all_paths": "Automatisches Taggen aller Pfade",
-                "auto_tagging_paths": "Automatisches Taggen der folgenden Pfade"
+                "auto_tagging_paths": "Automatisches Taggen der folgenden Pfade",
+                "disable_warning": {
+                    "description": "Deaktiviert die Bestätigungsabfrage vor dem automatischen Taggen.",
+                    "heading": "Warung beim automatischen Taggen deaktivieren"
+                }
             },
             "auto_tag_based_on_filenames": "Inhalte basierend auf Dateipfaden automatisch taggen.",
             "auto_tagging": "Automatisches Tagging",
             "backing_up_database": "Datenbank sichern",
             "backup_and_download": "Führt eine Sicherung der Datenbank durch und lädt die resultierende Datei herunter.",
-            "backup_database": "Führt eine Sicherung der Datenbank in den Backup-Verzeichnispfad mit dem Dateiformat {filename_format} aus",
             "cleanup_desc": "Suche nach fehlenden Dateien und entfernen Sie diese aus der Datenbank. Dies ist eine destruktive Aktion.",
             "data_management": "Datenmanagement",
             "defaults_set": "Standardeinstellungen wurden eingestellt und werden genutzt, wenn {action} Button auf der Aufgabenseite geklickt wurde.",
@@ -525,7 +564,9 @@
                 "tag_skipped_matches": "Übersprungenes Tag passt zu",
                 "tag_skipped_matches_tooltip": "Erstellen Sie ein Tag wie 'Identifizieren: Mehrere Übereinstimmungen“, nach denen Sie in der Scene Tagger-Ansicht filtern und die richtige Übereinstimmung von Hand auswählen können",
                 "tag_skipped_performers": "Setze folgenden Tag bei übersprungenen Darstellern",
-                "tag_skipped_performer_tooltip": "Erstelle einen Tag wie ‘zu identifizieren: Darsteller:in mit einem Namen‘ sodass du in der Scene Tagger Ansicht danach filtern und entscheiden kannst, wie mit diesen Darstellern:innen umgegangen werden soll"
+                "tag_skipped_performer_tooltip": "Erstelle einen Tag wie ‘zu identifizieren: Darsteller:in mit einem Namen‘ sodass du in der Scene Tagger Ansicht danach filtern und entscheiden kannst, wie mit diesen Darstellern:innen umgegangen werden soll",
+                "performer_genders": "Darsteller-Geschlechter",
+                "performer_genders_desc": "Darsteller mit den ausgewählten Geschlechtern werden beim Identifizieren berücksichtigt."
             },
             "import_from_exported_json": "Import aus exportiertem JSON im Metadatenverzeichnis. Löscht die vorhandene Datenbank.",
             "incremental_import": "Inkrementeller Import aus einer Export-ZIP-Datei.",
@@ -565,7 +606,24 @@
             "optimise_database_warning": "Achtung: Während diese Aufgabe ausgeführt wird, schlagen alle Operationen, die die Datenbank verändern, fehl, und je nach Größe Ihrer Datenbank kann es mehrere Minuten dauern, bis sie abgeschlossen ist. Außerdem wird mindestens so viel freier Speicherplatz benötigt, wie Ihre Datenbank groß ist, empfohlen wird jedoch das 1,5-fache.",
             "optimise_database": "Versucht die Performance zu verbessern, indem die Datenbank analysiert und dann neu strukturiert wird.",
             "rescan": "Dateien erneut scannen",
-            "rescan_tooltip": "Alle Dateien im Pfad neu scannen. Erzwingt das Erneuern von Metadaten und das erneute Scannen von ZIP Archiven."
+            "rescan_tooltip": "Alle Dateien im Pfad neu scannen. Erzwingt das Erneuern von Metadaten und das erneute Scannen von ZIP Archiven.",
+            "auto_tag_confirm": "Es wird versucht, deine Inhalte mit vorhandenen Metadaten abzugleichen.",
+            "auto_tag_warning": "Dieser Vorgang kann nicht rückgängig gemacht werden und führt möglicherweise zu falschen Zuordnungen.",
+            "backup_database": {
+                "description": "Erstellt ein Backup der Datenbank und der Blob-Dateien.",
+                "include_blobs": "Blobs in das Backup einschließen",
+                "include_blobs_desc": "Deaktivieren, um nur die SQLite-Datenbankdatei zu sichern.",
+                "sqlite": "Die Backup-Datei ist eine Kopie der SQLite-Datenbankdatei mit dem Dateinamen {filename_format}",
+                "to_directory": "Nach {directory}",
+                "zip": "SQLite-Datenbankdatei und Blob-Dateien werden zu einer einzigen Datei mit dem Dateinamen {filename_format} gepackt",
+                "destination": "Ziel",
+                "download": "Backup herunterladen",
+                "warning_blobs": "Blob-Dateien sind nicht Teil des Backups. Damit die Wiederherstellung des Backups erfolgreich durchgeführt werden kann, müssen die Blob-Dateien im Blob-Speicherort vorhanden sein."
+            },
+            "clean_ignore_zip_contents": "Inhalte von ZIP-Dateien ignorieren",
+            "clean_ignore_zip_contents_desc": "Schneller, übersieht aber Dateien, die innerhalb von ZIP-Dateien entfernt wurden. Kann bedenkenlos aktiviert werden, wenn innerhalb von ZIP-Archiven nichts gelöscht wird.",
+            "generate_image_phashes_during_scan": "Wahrnehmungshashwerte für Bilder generieren",
+            "generate_image_phashes_during_scan_tooltip": "Zur Deduplizierung und Identifizierung."
         },
         "tools": {
             "scene_duplicate_checker": "Duplikatsprüfung für Szenen",
@@ -796,7 +854,7 @@
             "detail": {
                 "compact_expanded_details": {
                     "heading": "Erweiterte Details einklappen",
-                    "description": "Wenn aktiviert, wird diese Option mehr Details anzeigen und dabei einen kompakten beibehalten"
+                    "description": "Wenn aktiviert, werden erweiterte Details angezeigt, dabei aber eine kompakte Darstellung beibehalten."
                 },
                 "enable_background_image": {
                     "heading": "Aktiviere Hintergrundbild",
@@ -806,14 +864,55 @@
                 "show_all_details": {
                     "description": "Wenn aktiviert, werden alle Inhaltsdetails standardmäßig angezeigt, und jedes Detail passt in eine einzelne Spalte",
                     "heading": "Alle Details anzeigen"
+                },
+                "show_studio_text": {
+                    "description": "Zeigt den Studionamen auf Detailseiten immer als Text statt als Logo an.",
+                    "heading": "Studio als Text anzeigen"
                 }
             },
             "use_stash_hosted_funscript": {
                 "description": "Wenn aktiviert, werden Funscripts direkt von Stash an dein Handy-Gerät gesendet, ohne Handy-Server von Drittanbietern zu verwenden. Erfordert, dass Stash von deinem Handy-Gerät aus zugänglich ist und ein API-Schlüssel generiert wurde, falls Stash mit Zugangsdaten konfiguriert ist.",
                 "heading": "Funscripts direkt bereitstellen"
+            },
+            "performer_list": {
+                "options": {
+                    "show_links_on_grid_card": {
+                        "heading": "Zeige den Link auf der Darsteller Gitterkarte"
+                    }
+                },
+                "heading": "Darsteller Liste"
+            },
+            "sfw_mode": {
+                "description": "Aktivieren wenn man Stash für das speichern von SFW content benutzt. Versteckt oder Ändernt ein paar NFSW eigenschaften des UI.",
+                "heading": "SFW Content Modus"
+            },
+            "custom_title": {
+                "description": "Benutzerdefinierter Text, der an den Seitentitel angehängt werden soll. Falls leer, wird Standard \"Stash\" verwendet.",
+                "heading": "Benutzerdefinierter Titel"
+            },
+            "troubleshooting_mode": {
+                "exit": "Abbrechen",
+                "button": "Fehlerbehebungsmodus",
+                "dialog_title": "Fehlerbehebungsmodus aktivieren",
+                "dialog_description": "Deaktiviert vorübergehend alle Anpassungen, um die Diagnose von Problemen zu erleichtern:",
+                "dialog_item_css": "Benutzerdefiniertes CSS",
+                "dialog_item_js": "Benutzerdefiniertes JavaScript",
+                "dialog_item_locales": "Benutzerdefinierte Sprachdateien",
+                "dialog_log_level": "Das Protokolllevel wird für eine detaillierte Diagnose auf „Debug“ gesetzt.",
+                "dialog_reload_note": "Die Seite wird automatisch neu geladen.",
+                "enable": "Aktivieren & neu laden",
+                "overlay_message": "Fehlerbehebungsmodus ist aktiv - alle Anpassungen sind deaktiviert",
+                "dialog_item_plugins": "Alle Plugins"
+            },
+            "autostart_gallery_slideshow": {
+                "description": "Startet die Diashow automatisch, wenn die Lightbox einer Galerie über die Galerien-Seite geöffnet wird.",
+                "heading": "Diashow der Galerie automatisch starten"
             }
         },
-        "advanced_mode": "Fortgeschrittener Modus"
+        "advanced_mode": "Fortgeschrittener Modus",
+        "changelog": {
+            "header": "Änderungshistorie"
+        }
     },
     "configuration": "Konfiguration",
     "countables": {
@@ -883,11 +982,11 @@
         "export_title": "Export",
         "imagewall": {
             "direction": {
-                "column": "Spalten",
+                "column": "Spalte",
                 "description": "Spalten- oder Reihenlayout.",
-                "row": "Zeilen"
+                "row": "Zeile"
             },
-            "margin_desc": "Anzahl der Marge (in Pixeln) um jedes Bild."
+            "margin_desc": "Außenabstand (in Pixeln) um jedes Bild."
         },
         "lightbox": {
             "delay": "Verzögerung (Sek)",
@@ -898,10 +997,9 @@
                 "original": "Original"
             },
             "options": "Optionen",
-            "page_header": "Seite {page} / {total}",
             "reset_zoom_on_nav": "Zoomstufe beim Bildwechsel zurücksetzen",
             "scale_up": {
-                "description": "Skaliere kleinere Bilder auf Bildschirmgröße",
+                "description": "Skaliere kleinere Bilder auf Bildschirmgröße.",
                 "label": "Skalieren, um zu passen"
             },
             "scroll_mode": {
@@ -909,15 +1007,12 @@
                 "label": "Scroll-Modus",
                 "pan_y": "Schwenkung Y",
                 "zoom": "Zoomen"
-            }
+            },
+            "disable_animation": "Deaktivieren Übergangsanimation zwischen Bildern"
         },
         "merge": {
             "destination": "Ziel",
             "empty_results": "Die Werte der Zielfelder bleiben unverändert.",
-            "source": "Quelle"
-        },
-        "merge_tags": {
-            "destination": "Ziel",
             "source": "Quelle"
         },
         "reassign_entity_title": "{count, plural, one {Weise {singularEntity} neu zu} other {Weise {pluralEntity} neu zu}}}",
@@ -974,7 +1069,15 @@
         "performers_found": "{count} Darsteller:innen gefunden",
         "clear_o_history_confirm": "Möchten Sie wirklich den O-Verlauf löschen?",
         "overwrite_filter_warning": "Der gespeicherte Filter \"{entityName}\" wird überschrieben.",
-        "set_default_filter_confirm": "Sind Sie sicher, dass Sie diesen Filter als Standard festlegen möchten?"
+        "set_default_filter_confirm": "Sind Sie sicher, dass Sie diesen Filter als Standard festlegen möchten?",
+        "clear_o_history_confirm_sfw": "Bist du dir sicher das du den Verlauf löschen willst?",
+        "tags_found": "{count} Tags gefunden",
+        "stashid_exists_warning": "Die existierende Stash ID für diese Stash-Box wird ersetzt.",
+        "studios_found": "{count} Studios gefunden",
+        "scrape_results_missing": "fehlend",
+        "delete_alert_to_trash": "Folgendes {count, plural, one {{singularEntity}} other {{pluralEntity}}} wird in den Papierkorb verschoben:",
+        "dont_show_again": "Diese Warning nicht erneut anzeigen",
+        "edit_entity_count_title": "{count} {count, plural, one {{singularEntity}} other {{pluralEntity}}} bearbeiten"
     },
     "dimensions": "Maße",
     "director": "Regisseur",
@@ -1098,8 +1201,8 @@
         "syncing": "Synchronisiert mit Server",
         "uploading": "Skript wird hochgeladen"
     },
-    "hasChapters": "Hat Kapitel",
-    "hasMarkers": "Hat Markierungen",
+    "hasChapters": "Kapitel",
+    "hasMarkers": "Markierungen",
     "height": "Größe",
     "height_cm": "Höhe (cm)",
     "help": "Hilfe",
@@ -1126,9 +1229,7 @@
     "measurements": "Maße",
     "media_info": {
         "audio_codec": "Audio-Codec",
-        "checksum": "Prüfsumme",
         "downloaded_from": "Heruntergeladen von",
-        "hash": "Hash",
         "interactive_speed": "Interaktive Geschwindigkeit",
         "performer_card": {
             "age": "{age} {years_old}",
@@ -1146,7 +1247,6 @@
     "name": "Name",
     "new": "Neu",
     "none": "Keiner",
-    "o_counter": "O-Zähler",
     "operations": "Operationen",
     "organized": "Organisiert",
     "pagination": {
@@ -1176,14 +1276,6 @@
         "any_names_entered_will_be_queried": "Alle eingetragenen Namen werden bei der stash-box Instanz nachgeschlagen und hinzugefügt, wenn gefunden. Nur exakte Übereinstimmungen werden als Treffer gewertet.",
         "batch_add_performers": "Stapelverarbeitung für Darsteller",
         "batch_update_performers": "Stapelverarbeitungsaktualisierung für Darsteller",
-        "config": {
-            "active_stash-box_instance": "Ausgewählte stash-box Instanz:",
-            "edit_excluded_fields": "Ausgeschlossene Felder bearbeiten",
-            "excluded_fields": "Ausgeschlossene Felder:",
-            "no_fields_are_excluded": "Keine Felder werden ausgeschlossen",
-            "no_instances_found": "Keine Instanzen gefunden",
-            "these_fields_will_not_be_changed_when_updating_performers": "Diese Felder werden durch die Aktualisierung nicht verändert."
-        },
         "current_page": "Aktuelle Seite",
         "failed_to_save_performer": "Fehler beim Speichern der Darsteller \"{performer}\"",
         "name_already_exists": "Name bereits vergeben",
@@ -1191,7 +1283,6 @@
         "no_results_found": "Keine Ergebnisse gefunden.",
         "number_of_performers_will_be_processed": "{performer_count} Darsteller werden verarbeitet",
         "performer_already_tagged": "Darsteller bereits getagged",
-        "performer_names_separated_by_comma": "Darstellernamen, mit Komma getrennt",
         "performer_selection": "Darstellerauswahl",
         "performer_successfully_tagged": "Darsteller erfolgreich getagged:",
         "query_all_performers_in_the_database": "Alle Darsteller in der Datenbank",
@@ -1204,7 +1295,8 @@
         "untagged_performers": "Nicht getaggte Darsteller",
         "update_performer": "Darsteller aktualisieren",
         "update_performers": "Darsteller aktualisieren",
-        "updating_untagged_performers_description": "Bei der Aktualisierung von nicht getaggten Darstellern wird versucht die Metadaten alle Darsteller, welche keine StashID haben, zu aktualisieren."
+        "updating_untagged_performers_description": "Bei der Aktualisierung von nicht getaggten Darstellern wird versucht die Metadaten alle Darsteller, welche keine StashID haben, zu aktualisieren.",
+        "performer_names_or_stashids_separated_by_comma": "Darstellernamen oder StashIDs, durch Komma getrennt"
     },
     "performer_tags": "Darsteller-Tags",
     "performers": "Darsteller",
@@ -1284,7 +1376,7 @@
         },
         "paths": {
             "database_filename_empty_for_default": "Datenbank-Dateiname (Leer für Standardwert)",
-            "description": "Als nächstes müssen wir festhalten wo für deine Porno-Kollektion finden können und wo wir unsere Datenbank, generierten Hilfsdateien und Cache speichern dürfen. Diese Einstellungen lassen sich später auch noch ändern.",
+            "description": "Als nächstes müssen wir festhalten, wo wir deine Sammlung finden können und wo wir unsere Datenbank, generierten Hilfsdateien und Cache speichern dürfen. Diese Einstellungen lassen sich später auch noch ändern.",
             "path_to_cache_directory_empty_for_default": "Pfad zum Cache-Verzeichnis (leer für Voreinstellung)",
             "path_to_generated_directory_empty_for_default": "Pfad zum Ordner der Hilfsdateien (Leer für Standardwert)",
             "set_up_your_paths": "Setze die Dateipfade",
@@ -1295,14 +1387,17 @@
             "where_can_stash_store_cache_files": "Wo darf Stash Cache-Dateien zwischenspeichern?",
             "where_can_stash_store_cache_files_description": "Um einige Funktionen wie HLS/DASH Live-Transkodierung zu nutzen, muss Stash über ein Cache-Verzeichnis als temporären Zwischenspeicher verfügen. Als Voreinstellung wird Stash ein Verzeichnis <code>cache</code> im Ordner erstellen in dem auch die Konfigurationsdatei gespeichert ist. Wenn Sie dies ändern möchten, geben Sie bitte einen absoluten oder relativen Pfad an. Stash wird dieses Verzeichnis für Sie erstellen, sollte es nicht bereits existieren.",
             "where_can_stash_store_its_database": "Wo darf Stash seine Datenbank abspeichern?",
-            "where_can_stash_store_its_database_description": "Stash nutzt eine SQLite-Datenbank, um Metadaten über deine Pornosammlung zu speichern. Standardmäßig wird diese als <code>stash-go.sqlite</code> in dem Ordner gespeichert, in dem auf deine Konfigurationsdatei liegt. Wenn du das ändern möchtest, gebe bitte einen absoluten oder relativen (gegenüber der aktuellen working directory) Pfad mit Dateinamen an.",
+            "where_can_stash_store_its_database_description": "Stash nutzt eine SQLite-Datenbank, um Metadaten über deine Sammlung zu speichern. Standardmäßig wird diese als <code>stash-go.sqlite</code> in dem Ordner gespeichert, in dem auf deine Konfigurationsdatei liegt. Wenn du das ändern möchtest, gebe bitte einen absoluten oder relativen (gegenüber der aktuellen working directory) Pfad mit Dateinamen an.",
             "where_can_stash_store_its_database_warning": "ACHTUNG: Ein Speicherort abseits des Systems auf dem Stash ausgeführt wird (z.B. speichern der Datenbank auf einem Netzwerkspeicher während Stash auf einem anderen Computer ausgeführt wird) ist <strong>nicht unterstützt</strong>! SQLite ist nicht für Nutzung über das Netzwerk ausgelegt und der Versuch, dies zu tun, kann sehr leicht dazu führen, dass Ihre gesamte Datenbank beschädigt wird.",
             "where_can_stash_store_its_generated_content": "Wo darf Stash seine generierten Hilfsdateien abspeichern?",
             "where_can_stash_store_its_generated_content_description": "Um Thumbnails, Previews und Sprites zur Verfügung zu stellen, generiert Stash diese aus deinen Videos und Bildern. Das schließt auch Transkodierungen von nicht unterstützten Dateiformaten mit ein. Standardmäßig wird Stash diese im Ordner <code>generated</code> abspeichern, der sich am Ort der Konfigurationsdatei befindet. Wenn du das ändern möchtest, gebe bitte einen absoluten oder relativen (gegenüber der aktuellen working directory) Pfad an. Stash wird den Ordner erstellen, sollte er noch nicht existieren.",
-            "where_is_your_porn_located": "Wo finden wir deine Porno-Kollektion?",
-            "where_is_your_porn_located_description": "Füge Ordner hinzu in denen sich deine Porno-Videos und -Bilder befinden. Stash wird diese Ordner nutzen, um Videos und Bilder in das System einzupflegen.",
+            "where_is_your_porn_located": "Wo finden wir deine Sammlung?",
+            "where_is_your_porn_located_description": "Füge Ordner hinzu, in denen sich deine Videos und Bilder befinden. Stash wird diese Ordner nutzen, um Videos und Bilder in das System einzupflegen.",
             "path_to_blobs_directory_empty_for_default": "Pfad zum Verzeichnis der blobs (standardmäßig leer)",
-            "store_blobs_in_database": "blobs in der Datenbank speichern"
+            "store_blobs_in_database": "blobs in der Datenbank speichern",
+            "sfw_content_settings": "Benutzt du stash auch für SFW Inhalte?",
+            "sfw_content_settings_description": "Stash kann verwendet werden, um SFW Inhalte wie Fotografie, Kunst, Comics und mehr zu verwalten. Wenn du diese Option aktivierst, wird die Oberfläche für SFW Inhalte angepasst.",
+            "use_sfw_content_mode": "Benutze den Modus für SFW Inhalte"
         },
         "stash_setup_wizard": "Einrichtungshelfer für Stash",
         "success": {
@@ -1338,7 +1433,7 @@
         "welcome_to_stash": "Willkommen zu Stash"
     },
     "stash_id": "Stash-ID",
-    "stash_id_endpoint": "Stash ID Endpunkt",
+    "stash_id_endpoint": "Stash ID Endpunkt URL",
     "stash_ids": "Stash IDs",
     "stashbox": {
         "go_review_draft": "Gehe zu {endpoint_name}, um Entwurf zu begutachten.",
@@ -1356,7 +1451,8 @@
         "scenes_played": "Szenen Abgespielt",
         "total_o_count": "Insgesamt Anzahl der Os",
         "total_play_count": "Gesamtanzahl der Wiedergaben",
-        "total_play_duration": "Spieldauer insgesamt"
+        "total_play_duration": "Spieldauer insgesamt",
+        "total_o_count_sfw": "Gefällt-Mir gesamt"
     },
     "status": "Status: {statusText}",
     "studio": "Studio",
@@ -1389,7 +1485,8 @@
         "started_auto_tagging": "Automatisches Tagging gestartet",
         "started_generating": "Generierung gestartet",
         "started_importing": "Import gestartet",
-        "updated_entity": "{entity} aktualisiert"
+        "updated_entity": "{entity} aktualisiert",
+        "merged_performers": "Zusammengefügte Künstler"
     },
     "total": "Gesamt",
     "true": "Wahr",
@@ -1398,7 +1495,7 @@
     "updated_at": "Aktualisiert am",
     "url": "URL",
     "validation": {
-        "date_invalid_form": "${path} muss die Form YYYY-MM-DD haben",
+        "date_invalid_form": "${path} muss die Form YYY,YYY-MM, oder YYYY-MM-DD haben",
         "required": "${path} ist ein notwendiges Feld",
         "end_time_before_start_time": "Der Endzeitpunkt muss nach oder am Startzeitpunkt sein",
         "unique": "${path} muss einzigartig sein",
@@ -1419,12 +1516,6 @@
         "update_studio": "Studio Updaten",
         "any_names_entered_will_be_queried": "Alle eingetragenen Namen werden bei der stash-box Instanz nachgeschlagen und hinzugefügt, wenn gefunden. Nur exakte Übereinstimmungen werden als Treffer gewertet.",
         "config": {
-            "these_fields_will_not_be_changed_when_updating_studios": "Diese Felder werden nicht geändert, wenn Studios aktualisiert werden.",
-            "no_instances_found": "Keine Instanz gefunden",
-            "edit_excluded_fields": "Abgewählte Felder bearbeiten",
-            "excluded_fields": "Abgewähltes Feld:",
-            "no_fields_are_excluded": "Keine Felder sind abgewählt",
-            "active_stash-box_instance": "Aktive stash-box Instanz:",
             "create_parent_desc": "Erstelle fehlende übergeordnete Studios oder tagge und aktualisiere Daten/Bilder für bestehende übergeordnete Studios mit genau passenden Namen",
             "create_parent_label": "Übergeordnete Studios erstellen"
         },
@@ -1439,7 +1530,6 @@
         "failed_to_save_studio": "Speichern des Studios \"{studio}\" Fehlgeschlagen",
         "status_tagging_job_queued": "Status: Tagging Job in der Warteschlange",
         "studio_already_tagged": "Studio schon getaggt",
-        "studio_names_separated_by_comma": "Studionamen mit Komma trennen",
         "studio_selection": "Ausgewählte Studios",
         "to_use_the_studio_tagger": "Um den Studiotagger zu benutzen, muss eine stash-box Instanz konfiguriert werden.",
         "untagged_studios": "Nicht getaggte Studios",
@@ -1450,7 +1540,8 @@
         "studio_successfully_tagged": "Studios erfolgreich getaggt",
         "tag_status": "Tag Status",
         "name_already_exists": "Name existiert bereits",
-        "no_results_found": "Keine Ergebnisse gefunden."
+        "no_results_found": "Keine Ergebnisse gefunden.",
+        "studio_names_or_stashids_separated_by_comma": "Studionamen oder StashID, getrennt durch Komma"
     },
     "parent_studio": "Übergeordnetes Studio",
     "package_manager": {
@@ -1538,7 +1629,7 @@
     "tag_sub_tag_tooltip": "Hat Untertags",
     "include_sub_groups": "Untergruppen einbeziehen",
     "studio_and_parent": "Studio & Mutterstudio",
-    "eta": "Edited to add",
+    "eta": "Restzeit",
     "login": {
         "login": "Login",
         "internal_error": "Unvorhergesehener interner Fehler. Weitere Details in den Logs",
@@ -1547,5 +1638,20 @@
         "username": "Benutzername"
     },
     "age_on_date": "bei Produktion",
-    "sort_name": "Namen sortieren"
+    "sort_name": "Namen sortieren",
+    "scenes_duration": "Szenen Dauer",
+    "last_o_at_sfw": "Letztes mal ein Gefällt mir gegeben am",
+    "o_count_sfw": "Gefällt mir",
+    "o_history_sfw": "Gefällt mir Verlauf",
+    "odate_recorded_no_sfw": "Kein Gefällt mir Datum vermerkt",
+    "stashbox_search": {
+        "header": "Suche {entityType} von StashBox",
+        "no_results": "Keine Ergebnisse gfunden.",
+        "placeholder_name_or_id": "{entityType} Name oder StashID...",
+        "select_stashbox": "StashBox auswählen..."
+    },
+    "duplicated": "Dupliziert",
+    "unsupported_criteria": "ungültige Kriterien",
+    "career_end": "Karriereende",
+    "career_start": "Karrierestart"
 }

@@ -1,4 +1,6 @@
-import videojs, { VideoJsPlayer } from "video.js";
+import videojs from "video.js";
+import type VideoJsPlayer from "video.js/dist/types/player";
+import type Plugin from "video.js/dist/types/plugin";
 import { WebVTT } from "videojs-vtt.js";
 
 export interface IVTTThumbnailsOptions {
@@ -25,7 +27,9 @@ interface IVTTStyle {
   height: string;
 }
 
-class VTTThumbnailsPlugin extends videojs.getPlugin("plugin") {
+class VTTThumbnailsPlugin extends (videojs.getPlugin(
+  "plugin"
+) as typeof Plugin) {
   private source: string | null;
   private showTimestamp: boolean;
 
@@ -38,7 +42,7 @@ class VTTThumbnailsPlugin extends videojs.getPlugin("plugin") {
   private lastStyle?: IVTTStyle;
 
   constructor(player: VideoJsPlayer, options: IVTTThumbnailsOptions) {
-    super(player, options);
+    super(player);
     this.source = options.src ?? null;
     this.showTimestamp = options.showTimestamp ?? false;
 
@@ -116,7 +120,7 @@ class VTTThumbnailsPlugin extends videojs.getPlugin("plugin") {
       window.location.pathname,
     ]
       .join("")
-      .split(/([^\/]*)$/gi)[0];
+      .split(/([^/]*)$/gi)[0];
   }
 
   /**
@@ -300,9 +304,9 @@ class VTTThumbnailsPlugin extends videojs.getPlugin("plugin") {
     if (this.source === null) {
       baseSplit = this.getBaseUrl();
     } else if (this.source.indexOf("//") >= 0) {
-      baseSplit = this.source.split(/([^\/]*)$/gi)[0];
+      baseSplit = this.source.split(/([^/]*)$/gi)[0];
     } else {
-      baseSplit = this.getBaseUrl() + this.source.split(/([^\/]*)$/gi)[0];
+      baseSplit = this.getBaseUrl() + this.source.split(/([^/]*)$/gi)[0];
     }
 
     vttImageDef = this.getFullyQualifiedUrl(vttImageDef, baseSplit);
@@ -385,13 +389,9 @@ class VTTThumbnailsPlugin extends videojs.getPlugin("plugin") {
 // Register the plugin with video.js.
 videojs.registerPlugin("vttThumbnails", VTTThumbnailsPlugin);
 
-/* eslint-disable @typescript-eslint/naming-convention */
-declare module "video.js" {
-  interface VideoJsPlayer {
+declare module "video.js/dist/types/player" {
+  export default interface Player {
     vttThumbnails: () => VTTThumbnailsPlugin;
-  }
-  interface VideoJsPlayerPluginOptions {
-    vttThumbnails?: IVTTThumbnailsOptions;
   }
 }
 

@@ -78,7 +78,7 @@ func Initialize(cfg *config.Config, l *log.Logger) (*Manager, error) {
 	}
 
 	dlnaRepository := dlna.NewRepository(repo)
-	dlnaService := dlna.NewService(dlnaRepository, cfg, sceneServer)
+	dlnaService := dlna.NewService(dlnaRepository, cfg, sceneServer, repo.Scene, cfg.GetMinimumPlayPercent())
 
 	mgr := &Manager{
 		Config: cfg,
@@ -120,8 +120,6 @@ func Initialize(cfg *config.Config, l *log.Logger) (*Manager, error) {
 		if err := mgr.postInit(ctx); err != nil {
 			return nil, err
 		}
-
-		mgr.checkSecurityTripwire()
 	} else {
 		cfgFile := cfg.GetConfigFile()
 		if cfgFile != "" {
@@ -250,12 +248,6 @@ func (s *Manager) postInit(ctx context.Context) error {
 	return nil
 }
 
-func (s *Manager) checkSecurityTripwire() {
-	if err := session.CheckExternalAccessTripwire(s.Config); err != nil {
-		session.LogExternalAccessError(*err)
-	}
-}
-
 func (s *Manager) writeStashIcon() {
 	iconPath := filepath.Join(s.Config.GetConfigPath(), "icon.png")
 	err := os.WriteFile(iconPath, ui.FaviconProvider.GetFaviconPng(), 0644)
@@ -313,6 +305,7 @@ func (s *Manager) RefreshFFMpeg(ctx context.Context) {
 		s.FFMpeg = ffmpeg.NewEncoder(ffmpegPath)
 		s.FFProbe = ffmpeg.NewFFProbe(ffprobePath)
 
-		s.FFMpeg.InitHWSupport(ctx)
+		// initialise hardware support with background context
+		s.FFMpeg.InitHWSupport(context.Background())
 	}
 }

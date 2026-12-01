@@ -1,6 +1,6 @@
 import * as GQL from "src/core/generated-graphql";
 import { ParseMode } from "./constants";
-import { queryFindStudio } from "src/core/StashService";
+import { queryFindStudio, queryFindTag } from "src/core/StashService";
 import { mergeStashIDs } from "src/utils/stashbox";
 
 const months = [
@@ -29,7 +29,8 @@ const MMddyyRegex = new RegExp(
   `(${months.join("|")})\\.?.(\\d{1,2}),?.(\\d{4})`,
   "i"
 );
-const javcodeRegex = /([a-zA-Z|tT28|tT38]+-\d+[zZeE]?)/;
+const javcodeRegex =
+  /((?:\d{3})?(?:3DSVR|T28|T38|\d{1,2}ID|CPZ69|CPZ69-H|D1|WVR\w{1,2}|MBR-\w{1,2}|MMR-\w{1,2}|SRE-\w{1,2}|SRN-\w{1,2}|SVBD-\w{1,2}|PA0|[A-Z]+)-?(?:\d+[A-Z]?))/i;
 
 const handleSpecialStrings = (input: string): string => {
   let output = input;
@@ -173,14 +174,32 @@ export const parsePath = (filePath: string) => {
   return { paths, file, ext };
 };
 
-export async function mergeStudioStashIDs(
+async function mergeEntityStashIDs(
+  fetchExisting: (id: string) => Promise<GQL.StashIdInput[] | undefined>,
   id: string,
   newStashIDs: GQL.StashIdInput[]
 ) {
-  const existing = await queryFindStudio(id);
-  if (existing?.data?.findStudio?.stash_ids) {
-    return mergeStashIDs(existing.data.findStudio.stash_ids, newStashIDs);
+  const existing = await fetchExisting(id);
+  if (existing) {
+    return mergeStashIDs(existing, newStashIDs);
   }
-
   return newStashIDs;
 }
+
+export const mergeStudioStashIDs = (
+  id: string,
+  newStashIDs: GQL.StashIdInput[]
+) =>
+  mergeEntityStashIDs(
+    async (studioId) =>
+      (await queryFindStudio(studioId))?.data?.findStudio?.stash_ids,
+    id,
+    newStashIDs
+  );
+
+export const mergeTagStashIDs = (id: string, newStashIDs: GQL.StashIdInput[]) =>
+  mergeEntityStashIDs(
+    async (tagId) => (await queryFindTag(tagId))?.data?.findTag?.stash_ids,
+    id,
+    newStashIDs
+  );

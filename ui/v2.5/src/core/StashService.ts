@@ -166,6 +166,14 @@ export const queryFindScenesByID = (sceneIDs: number[]) =>
     },
   });
 
+export const queryFindFullScenesByID = (sceneIDs: number[]) =>
+  client.query<GQL.FindFullScenesQuery>({
+    query: GQL.FindFullScenesDocument,
+    variables: {
+      ids: sceneIDs,
+    },
+  });
+
 export const queryFindScenesForSelect = (filter: ListFilterModel) =>
   client.query<GQL.FindScenesForSelectQuery>({
     query: GQL.FindScenesForSelectDocument,
@@ -194,6 +202,15 @@ export const useFindImage = (id: string) =>
 
 export const useFindImages = (filter?: ListFilterModel) =>
   GQL.useFindImagesQuery({
+    skip: filter === undefined,
+    variables: {
+      filter: filter?.makeFindFilter(),
+      image_filter: filter?.makeFilter(),
+    },
+  });
+
+export const useFindImagesMetadata = (filter?: ListFilterModel) =>
+  GQL.useFindImagesMetadataQuery({
     skip: filter === undefined,
     variables: {
       filter: filter?.makeFindFilter(),
@@ -325,12 +342,26 @@ export const queryFindPerformer = (id: string) =>
     variables: { id },
   });
 
-export const useFindPerformers = (filter?: ListFilterModel) =>
+// filters used to scope the performer count fields to the content the list is
+// restricted to. When provided, the scoped_* count fields are requested.
+export interface IPerformerCountFilters {
+  scene_filter?: GQL.SceneFilterType;
+  image_filter?: GQL.ImageFilterType;
+  gallery_filter?: GQL.GalleryFilterType;
+  group_filter?: GQL.GroupFilterType;
+}
+
+export const useFindPerformers = (
+  filter?: ListFilterModel,
+  countFilters?: IPerformerCountFilters
+) =>
   GQL.useFindPerformersQuery({
     skip: filter === undefined,
     variables: {
       filter: filter?.makeFindFilter(),
       performer_filter: filter?.makeFilter(),
+      scoped_counts: countFilters !== undefined,
+      ...countFilters,
     },
   });
 
@@ -340,6 +371,14 @@ export const queryFindPerformers = (filter: ListFilterModel) =>
     variables: {
       filter: filter.makeFindFilter(),
       performer_filter: filter.makeFilter(),
+    },
+  });
+
+export const queryFindPerformersByID = (performerIDs: number[]) =>
+  client.query<GQL.FindPerformersQuery>({
+    query: GQL.FindPerformersDocument,
+    variables: {
+      performer_ids: performerIDs,
     },
   });
 
@@ -411,8 +450,24 @@ export const useFindTag = (id: string) => {
   return GQL.useFindTagQuery({ variables: { id }, skip });
 };
 
+export const queryFindTag = (id: string) =>
+  client.query<GQL.FindTagQuery>({
+    query: GQL.FindTagDocument,
+    variables: { id },
+  });
+
 export const useFindTags = (filter?: ListFilterModel) =>
   GQL.useFindTagsQuery({
+    skip: filter === undefined,
+    variables: {
+      filter: filter?.makeFindFilter(),
+      tag_filter: filter?.makeFilter(),
+    },
+  });
+
+// Optimized query for tag list page - excludes expensive recursive *_count_all fields
+export const useFindTagsForList = (filter?: ListFilterModel) =>
+  GQL.useFindTagsForListQuery({
     skip: filter === undefined,
     variables: {
       filter: filter?.makeFindFilter(),
@@ -426,6 +481,24 @@ export const queryFindTags = (filter: ListFilterModel) =>
     variables: {
       filter: filter.makeFindFilter(),
       tag_filter: filter.makeFilter(),
+    },
+  });
+
+// Optimized query for tag list page
+export const queryFindTagsForList = (filter: ListFilterModel) =>
+  client.query<GQL.FindTagsForListQuery>({
+    query: GQL.FindTagsForListDocument,
+    variables: {
+      filter: filter.makeFindFilter(),
+      tag_filter: filter.makeFilter(),
+    },
+  });
+
+export const queryFindTagsByID = (tagIDs: string[]) =>
+  client.query<GQL.FindTagsQuery>({
+    query: GQL.FindTagsDocument,
+    variables: {
+      ids: tagIDs,
     },
   });
 
@@ -454,6 +527,24 @@ export const useFindSavedFilter = (id: string) =>
 export const useFindSavedFilters = (mode?: GQL.FilterMode) =>
   GQL.useFindSavedFiltersQuery({
     variables: { mode },
+  });
+
+export const queryFindSubFolders = (id: string, excludeZipFolders?: boolean) =>
+  client.query<GQL.FindFoldersForQueryQuery>({
+    query: GQL.FindFoldersForQueryDocument,
+    variables: {
+      folder_filter: {
+        parent_folder: { value: id, modifier: GQL.CriterionModifier.Equals },
+        zip_file: excludeZipFolders
+          ? { modifier: GQL.CriterionModifier.IsNull }
+          : undefined,
+      },
+      filter: {
+        per_page: -1,
+        sort: "basename",
+        direction: GQL.SortDirectionEnum.Asc,
+      },
+    },
   });
 
 /// Object Mutations
@@ -551,9 +642,8 @@ export const useSceneUpdate = () =>
     },
   });
 
-export const useBulkSceneUpdate = (input: GQL.BulkSceneUpdateInput) =>
+export const useBulkSceneUpdate = () =>
   GQL.useBulkSceneUpdateMutation({
-    variables: { input },
     update(cache, result) {
       if (!result.data?.bulkSceneUpdate) return;
 
@@ -874,6 +964,10 @@ export const mutateSceneMerge = (
         deleteObject(cache, obj, GQL.FindSceneDocument);
       }
 
+      cache.evict({
+        id: cache.identify({ __typename: "Scene", id: destination }),
+      });
+
       evictTypeFields(cache, sceneMutationImpactedTypeFields);
       evictQueries(cache, [
         ...sceneMutationImpactedQueries,
@@ -1012,7 +1106,7 @@ export const useSceneDecrementPlayCount = () =>
 
 export const useSceneResetPlayCount = () =>
   GQL.useSceneResetPlayCountMutation({
-    update(cache, result, { variables }) {
+    update(cache, _result, { variables }) {
       if (!variables) return;
 
       let lastPlayCount = 0;
@@ -1325,9 +1419,8 @@ export const useGroupUpdate = () =>
     },
   });
 
-export const useBulkGroupUpdate = (input: GQL.BulkGroupUpdateInput) =>
+export const useBulkGroupUpdate = () =>
   GQL.useBulkGroupUpdateMutation({
-    variables: { input },
     update(cache, result) {
       if (!result.data?.bulkGroupUpdate) return;
 
@@ -1451,6 +1544,7 @@ const sceneMarkerMutationImpactedQueries = [
   GQL.FindSceneMarkersDocument, // various filters
   GQL.MarkerStringsDocument, // marker list
   GQL.FindSceneMarkerTagsDocument, // marker tag list
+  GQL.FindStudiosDocument, // filter/sort by marker count
   GQL.FindTagsDocument, // filter by marker count
 ];
 
@@ -1480,6 +1574,16 @@ export const useSceneMarkerUpdate = () =>
         id: cache.identify({ __typename: "Scene", id: variables.scene_id }),
         fieldName: "scene_markers",
       });
+
+      evictTypeFields(cache, sceneMarkerMutationImpactedTypeFields);
+      evictQueries(cache, sceneMarkerMutationImpactedQueries);
+    },
+  });
+
+export const useBulkSceneMarkerUpdate = () =>
+  GQL.useBulkSceneMarkerUpdateMutation({
+    update(cache, result) {
+      if (!result.data?.bulkSceneMarkerUpdate) return;
 
       evictTypeFields(cache, sceneMarkerMutationImpactedTypeFields);
       evictQueries(cache, sceneMarkerMutationImpactedQueries);
@@ -1614,7 +1718,7 @@ export const mutateAddGalleryImages = (input: GQL.GalleryAddInput) =>
   });
 
 function evictCover(cache: ApolloCache<GQL.Gallery>, gallery_id: string) {
-  const fields: Pick<Modifiers<GQL.Gallery>, "paths" | "cover"> = {};
+  const fields: Partial<Pick<Modifiers<GQL.Gallery>, "paths" | "cover">> = {};
   fields.paths = (paths) => {
     if (!("cover" in paths)) {
       return paths;
@@ -1805,7 +1909,6 @@ export const usePerformerDestroy = () =>
       });
       evictQueries(cache, [
         ...performerMutationImpactedQueries,
-        GQL.FindPerformersDocument, // appears with
         GQL.FindGroupsDocument, // filter by performers
         GQL.FindSceneMarkersDocument, // filter by performers
       ]);
@@ -1845,9 +1948,44 @@ export const usePerformersDestroy = (
       });
       evictQueries(cache, [
         ...performerMutationImpactedQueries,
-        GQL.FindPerformersDocument, // appears with
         GQL.FindGroupsDocument, // filter by performers
         GQL.FindSceneMarkersDocument, // filter by performers
+      ]);
+    },
+  });
+
+export const mutatePerformerMerge = (
+  destination: string,
+  source: string[],
+  values: GQL.PerformerUpdateInput
+) =>
+  client.mutate<GQL.PerformerMergeMutation>({
+    mutation: GQL.PerformerMergeDocument,
+    variables: {
+      input: {
+        source,
+        destination,
+        values,
+      },
+    },
+    update(cache, result) {
+      if (!result.data?.performerMerge) return;
+
+      for (const id of source) {
+        const obj = { __typename: "Performer", id };
+        deleteObject(cache, obj, GQL.FindPerformerDocument);
+      }
+
+      cache.evict({
+        id: cache.identify({ __typename: "Performer", id: destination }),
+      });
+
+      evictTypeFields(cache, performerMutationImpactedTypeFields);
+      evictQueries(cache, [
+        ...performerMutationImpactedQueries,
+        GQL.FindGroupsDocument, // filter by performers
+        GQL.FindSceneMarkersDocument, // filter by performers
+        GQL.StatsDocument, // performer count
       ]);
     },
   });
@@ -1907,6 +2045,16 @@ export const useStudioUpdate = () =>
     },
   });
 
+export const useBulkStudioUpdate = () =>
+  GQL.useBulkStudioUpdateMutation({
+    update(cache, result) {
+      if (!result.data?.bulkStudioUpdate) return;
+
+      evictTypeFields(cache, studioMutationImpactedTypeFields);
+      evictQueries(cache, studioMutationImpactedQueries);
+    },
+  });
+
 export const useStudioDestroy = (input: GQL.StudioDestroyInput) =>
   GQL.useStudioDestroyMutation({
     variables: input,
@@ -1950,6 +2098,8 @@ const tagMutationImpactedTypeFields = {
 };
 
 const tagMutationImpactedQueries = [
+  GQL.FindGroupsDocument, // filter by tags
+  GQL.FindSceneMarkersDocument, // filter by tags
   GQL.FindScenesDocument, // filter by tags
   GQL.FindImagesDocument, // filter by tags
   GQL.FindGalleriesDocument, // filter by tags
@@ -2057,16 +2207,14 @@ export const useTagsMerge = () =>
         deleteObject(cache, obj, GQL.FindTagDocument);
       }
 
-      updateStats(cache, "tag_count", -source.length);
+      cache.evict({
+        id: cache.identify({ __typename: "Tag", id: destination }),
+      });
 
-      const obj = { __typename: "Tag", id: destination };
-      evictTypeFields(
-        cache,
-        tagMutationImpactedTypeFields,
-        cache.identify(obj) // don't evict destination tag
-      );
-
-      evictQueries(cache, tagMutationImpactedQueries);
+      evictQueries(cache, [
+        ...tagMutationImpactedQueries,
+        GQL.StatsDocument, // tag count
+      ]);
     },
   });
 
@@ -2097,6 +2245,58 @@ export const useSaveFilter = () => {
   }
 
   return saveFilter;
+};
+
+// Extracts a saved filter's stored fields for sending straight back in a
+// mutation input. Round-tripping them through ListFilterModel would drop any
+// criterion the current UI doesn't recognise, and saving replaces
+// object_filter wholesale, so it would be deleted.
+export function savedFilterFields(filter: GQL.SavedFilterDataFragment) {
+  const findFilter = filter.find_filter;
+
+  return {
+    mode: filter.mode,
+    // rebuilt field by field to drop the __typename that apollo adds
+    find_filter: findFilter
+      ? {
+          q: findFilter.q,
+          page: findFilter.page,
+          per_page: findFilter.per_page,
+          sort: findFilter.sort,
+          direction: findFilter.direction,
+        }
+      : null,
+    object_filter: filter.object_filter,
+    ui_options: filter.ui_options,
+  };
+}
+
+// Renames a saved filter, leaving its contents untouched.
+export const useRenameSavedFilter = () => {
+  const [saveFilterMutation] = GQL.useSaveFilterMutation({
+    update(cache, result) {
+      if (!result.data?.saveFilter) return;
+
+      evictQueries(cache, [GQL.FindSavedFiltersDocument]);
+    },
+  });
+
+  function renameSavedFilter(
+    filter: GQL.SavedFilterDataFragment,
+    name: string
+  ) {
+    return saveFilterMutation({
+      variables: {
+        input: {
+          id: filter.id,
+          name,
+          ...savedFilterFields(filter),
+        },
+      },
+    });
+  }
+
+  return renameSavedFilter;
 };
 
 export const useSavedFilterDestroy = () =>
@@ -2131,12 +2331,27 @@ export const mutateDeleteFiles = (ids: string[]) =>
       }
 
       evictQueries(cache, [
+        GQL.FindSceneDocument, // files list on scene detail
+        GQL.FindImageDocument, // files list on image detail
+        GQL.FindGalleryDocument, // files list on gallery detail
         GQL.FindScenesDocument, // filter by file count
         GQL.FindImagesDocument, // filter by file count
         GQL.FindGalleriesDocument, // filter by file count
         GQL.StatsDocument, // scenes size, images size
       ]);
     },
+  });
+
+export const mutateRevealFileInFileManager = (id: string) =>
+  client.mutate<GQL.RevealFileInFileManagerMutation>({
+    mutation: GQL.RevealFileInFileManagerDocument,
+    variables: { id },
+  });
+
+export const mutateRevealFolderInFileManager = (id: string) =>
+  client.mutate<GQL.RevealFolderInFileManagerMutation>({
+    mutation: GQL.RevealFolderInFileManagerDocument,
+    variables: { id },
   });
 
 /// Scrapers
@@ -2293,6 +2508,39 @@ export const stashBoxStudioQuery = (
     fetchPolicy: "network-only",
   });
 
+export const stashBoxSceneQuery = (query: string, stashBoxEndpoint: string) =>
+  client.query<GQL.ScrapeSingleSceneQuery, GQL.ScrapeSingleSceneQueryVariables>(
+    {
+      query: GQL.ScrapeSingleSceneDocument,
+      variables: {
+        source: {
+          stash_box_endpoint: stashBoxEndpoint,
+        },
+        input: {
+          query: query,
+        },
+      },
+      fetchPolicy: "network-only",
+    }
+  );
+
+export const stashBoxTagQuery = (
+  query: string | null,
+  stashBoxEndpoint: string
+) =>
+  client.query<GQL.ScrapeSingleTagQuery, GQL.ScrapeSingleTagQueryVariables>({
+    query: GQL.ScrapeSingleTagDocument,
+    variables: {
+      source: {
+        stash_box_endpoint: stashBoxEndpoint,
+      },
+      input: {
+        query: query,
+      },
+    },
+    fetchPolicy: "network-only",
+  });
+
 export const mutateStashBoxBatchPerformerTag = (
   input: GQL.StashBoxBatchTagInput
 ) =>
@@ -2309,6 +2557,12 @@ export const mutateStashBoxBatchStudioTag = (
     variables: { input },
   });
 
+export const mutateStashBoxBatchTagTag = (input: GQL.StashBoxBatchTagInput) =>
+  client.mutate<GQL.StashBoxBatchTagTagMutation>({
+    mutation: GQL.StashBoxBatchTagTagDocument,
+    variables: { input },
+  });
+
 export const useListGroupScrapers = () => GQL.useListGroupScrapersQuery();
 
 export const queryScrapeGroupURL = (url: string) =>
@@ -2321,6 +2575,8 @@ export const queryScrapeGroupURL = (url: string) =>
 export const useListGalleryScrapers = () => GQL.useListGalleryScrapersQuery();
 
 export const useListImageScrapers = () => GQL.useListImageScrapersQuery();
+
+export const useScraperURLConflicts = () => GQL.useScraperUrlConflictsQuery();
 
 export const queryScrapeGallery = (scraperId: string, galleryId: string) =>
   client.query<GQL.ScrapeSingleGalleryQuery>({
@@ -2438,6 +2694,7 @@ export const scraperMutationImpactedQueries = [
   GQL.ListImageScrapersDocument,
   GQL.InstalledScraperPackagesDocument,
   GQL.InstalledScraperPackagesStatusDocument,
+  GQL.ScraperUrlConflictsDocument,
 ];
 
 export const mutateReloadScrapers = () =>
@@ -2751,9 +3008,15 @@ export const mutateMetadataGenerate = (input: GQL.GenerateMetadataInput) =>
     variables: { input },
   });
 
-export const mutateMetadataClean = (input: GQL.CleanMetadataInput) =>
-  client.mutate<GQL.MetadataCleanMutation>({
-    mutation: GQL.MetadataCleanDocument,
+export const mutateVerifyPaths = (input: GQL.VerifyPathsInput) =>
+  client.mutate<GQL.VerifyPathsMutation>({
+    mutation: GQL.VerifyPathsDocument,
+    variables: { input },
+  });
+
+export const mutatePurgeMissing = (input: GQL.PurgeMissingInput) =>
+  client.mutate<GQL.PurgeMissingMutation>({
+    mutation: GQL.PurgeMissingDocument,
     variables: { input },
   });
 

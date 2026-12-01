@@ -29,7 +29,7 @@ func (r *queryResolver) FindFile(ctx context.Context, id *string, path *string) 
 				ret = files[0]
 			}
 		case path != nil:
-			ret, err = qb.FindByPath(ctx, *path)
+			ret, err = qb.FindByPath(ctx, *path, true)
 			if err == nil && ret == nil {
 				return errors.New("file not found")
 			}
@@ -103,9 +103,11 @@ func (r *queryResolver) FindFiles(
 			return err
 		}
 
+		convertedFiles := convertBaseFiles(files)
+
 		ret = &FindFilesResultType{
 			Count:      result.Count,
-			Files:      convertBaseFiles(files),
+			Files:      convertedFiles,
 			Duration:   result.TotalDuration,
 			Megapixels: result.Megapixels,
 			Size:       int(result.TotalSize),

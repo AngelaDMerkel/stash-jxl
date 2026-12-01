@@ -144,11 +144,12 @@ const Task: React.FC<IJob> = ({ job }) => {
       const start = new Date(job.startTime);
       const nowMS = now.valueOf();
       const startMS = start.valueOf();
-      const estimatedLength = (nowMS - startMS) / job.progress;
-      const estLenStr = moment.duration(estimatedLength).humanize();
+      const elapsed = nowMS - startMS;
+      const remaining = (elapsed * (1 - job.progress)) / job.progress;
+      const remainingStr = moment.duration(remaining).humanize();
       return (
         <span className="job-eta">
-          <FormattedMessage id="eta" />: {estLenStr}
+          <FormattedMessage id="eta" />: {remainingStr}
         </span>
       );
     }
@@ -161,13 +162,13 @@ const Task: React.FC<IJob> = ({ job }) => {
     ) {
       return (
         <div>
-          {/* eslint-disable react/no-array-index-key */}
+          {/* XXbiome-ignore-start react/no-array-index-key: intentional */}
           {(job.subTasks ?? []).map((t, i) => (
             <div className="job-subtask" key={i}>
               {t}
             </div>
           ))}
-          {/* eslint-enable react/no-array-index-key */}
+          {/* XXbiome-ignore-end react/no-array-index-key: intentional */}
         </div>
       );
     }

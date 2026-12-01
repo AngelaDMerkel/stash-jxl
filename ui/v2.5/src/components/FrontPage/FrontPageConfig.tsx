@@ -4,7 +4,7 @@ import { useFindSavedFilters } from "src/core/StashService";
 import { LoadingIndicator } from "../Shared/LoadingIndicator";
 import { Button, Form, Modal } from "react-bootstrap";
 import * as GQL from "src/core/generated-graphql";
-import { ConfigurationContext } from "src/hooks/Config";
+import { useConfigurationContext } from "src/hooks/Config";
 import {
   ISavedFilterRow,
   ICustomFilter,
@@ -93,11 +93,7 @@ const AddContentModal: React.FC<IAddSavedFilterModalProps> = ({
     ].concat(
       candidates.findSavedFilters
         .filter((f) => {
-          // markers not currently supported
-          return (
-            f.mode !== GQL.FilterMode.SceneMarkers &&
-            !existingSavedFilterIDs.includes(f.id)
-          );
+          return !existingSavedFilterIDs.includes(f.id);
         })
         .map((f) => {
           return {
@@ -151,7 +147,7 @@ const AddContentModal: React.FC<IAddSavedFilterModalProps> = ({
         <Form.Control
           as="select"
           value={premadeFilterIndex}
-          onChange={(e) => setPremadeFilterIndex(parseInt(e.target.value))}
+          onChange={(e) => setPremadeFilterIndex(parseInt(e.target.value, 10))}
           className="btn-secondary"
         >
           {premadeFilterOptions.map((c, i) => (
@@ -195,7 +191,7 @@ const AddContentModal: React.FC<IAddSavedFilterModalProps> = ({
       case "front_page.types.saved_filter":
         onClose({
           __typename: "SavedFilter",
-          savedFilterId: parseInt(savedFilter!),
+          savedFilterId: parseInt(savedFilter!, 10),
         });
         return;
     }
@@ -238,14 +234,15 @@ const ContentRow: React.FC<IFilterRowProps> = (props: IFilterRowProps) => {
 
   function title() {
     switch (props.content.__typename) {
-      case "SavedFilter":
+      case "SavedFilter": {
         const savedFilterId = String(props.content.savedFilterId);
         const savedFilter = props.allSavedFilters.find(
           (f) => f.id === savedFilterId
         );
         if (!savedFilter) return "";
         return filterTitle(intl, savedFilter);
-      case "CustomFilter":
+      }
+      case "CustomFilter": {
         const asCustomFilter = props.content as ICustomFilter;
         if (asCustomFilter.message)
           return intl.formatMessage(
@@ -253,6 +250,7 @@ const ContentRow: React.FC<IFilterRowProps> = (props: IFilterRowProps) => {
             asCustomFilter.message.values
           );
         return asCustomFilter.title ?? "";
+      }
     }
   }
 
@@ -281,11 +279,11 @@ interface IFrontPageConfigProps {
 export const FrontPageConfig: React.FC<IFrontPageConfigProps> = ({
   onClose,
 }) => {
-  const { configuration, loading } = React.useContext(ConfigurationContext);
+  const { configuration } = useConfigurationContext();
 
   const ui = configuration?.ui;
 
-  const { data: allFilters, loading: loading2 } = useFindSavedFilters();
+  const { data: allFilters, loading } = useFindSavedFilters();
 
   const [isAdd, setIsAdd] = useState(false);
   const [currentContent, setCurrentContent] = useState<FrontPageContent[]>([]);
@@ -342,7 +340,7 @@ export const FrontPageConfig: React.FC<IFrontPageConfigProps> = ({
     setDragIndex(undefined);
   }
 
-  if (loading || loading2) {
+  if (loading) {
     return <LoadingIndicator />;
   }
 
@@ -364,7 +362,7 @@ export const FrontPageConfig: React.FC<IFrontPageConfigProps> = ({
   }
 
   function deleteSavedFilter(index: number) {
-    setCurrentContent(currentContent.filter((f, i) => i !== index));
+    setCurrentContent(currentContent.filter((_f, i) => i !== index));
   }
 
   return (

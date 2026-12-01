@@ -5,7 +5,7 @@ import {
   SavedFilterDataFragment,
   SortDirectionEnum,
 } from "src/core/generated-graphql";
-import { Criterion } from "./criteria/criterion";
+import { Criterion, UnsupportedCriterionOption } from "./criteria/criterion";
 import { getFilterOptions } from "./factory";
 import { CriterionType, DisplayMode, SavedUIOptions } from "./types";
 import { ListFilterOptions } from "./filter-options";
@@ -103,6 +103,20 @@ export class ListFilterModel {
     });
   }
 
+  // returns a clone of the filter for metadata fetching
+  // this removes the sort, page size and page number and zoom index
+  public metadataInfo() {
+    const clone = this.clone();
+    clone.sortBy = undefined;
+    clone.randomSeed = -1;
+    clone.currentPage = 1;
+    clone.sortDirection = DEFAULT_PARAMS.sortDirection;
+    clone.itemsPerPage = 0;
+    clone.zoomIndex = 1;
+    clone.displayMode = DEFAULT_PARAMS.displayMode;
+    return clone;
+  }
+
   // returns the number of filters applied
   public count() {
     // don't include search term
@@ -159,7 +173,6 @@ export class ListFilterModel {
 
           this.criteria.push(criterion);
         } catch (err) {
-          // eslint-disable-next-line no-console
           console.error("Failed to parse encoded criterion:", err);
         }
       }
@@ -183,7 +196,7 @@ export class ListFilterModel {
       ret.disp = Number.parseInt(params.disp, 10);
     }
     if (params.q) {
-      ret.q = params.q.trim();
+      ret.q = params.q;
     }
     if (params.p) {
       ret.p = Number.parseInt(params.p, 10);
@@ -206,12 +219,12 @@ export class ListFilterModel {
 
   private static translateJSON(jsonString: string, decoding: boolean) {
     let inString = false;
-    let escape = false;
+    let isEscaped = false;
     return [...jsonString]
       .map((c) => {
-        if (escape) {
+        if (isEscaped) {
           // this character has been escaped, skip
-          escape = false;
+          isEscaped = false;
           return c;
         }
 
@@ -219,7 +232,7 @@ export class ListFilterModel {
           case "\\":
             // escape the next character if in a string
             if (inString) {
-              escape = true;
+              isEscaped = true;
             }
             break;
           case '"':
@@ -364,8 +377,8 @@ export class ListFilterModel {
             ? "asc"
             : undefined
           : this.sortDirection === SortDirectionEnum.Desc
-          ? "desc"
-          : undefined,
+            ? "desc"
+            : undefined,
       disp:
         this.displayMode !== DEFAULT_PARAMS.displayMode
           ? String(this.displayMode)
@@ -423,7 +436,7 @@ export class ListFilterModel {
     const option = criterionOptions.find((o) => o.type === type);
 
     if (!option) {
-      throw new Error(`Unknown criterion parameter name: ${type}`);
+      return new UnsupportedCriterionOption(type).makeCriterion(this.config);
     }
 
     return option.makeCriterion(this.config);
@@ -496,6 +509,7 @@ export class ListFilterModel {
   public setCriteria(criteria: Criterion[]) {
     const ret = this.clone();
     ret.criteria = criteria;
+    ret.currentPage = 1; // reset to first page
     return ret;
   }
 

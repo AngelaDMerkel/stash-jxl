@@ -9,7 +9,7 @@ import (
 
 // PathFilter provides a filter function for paths.
 type PathFilter interface {
-	Accept(ctx context.Context, path string, info fs.FileInfo) bool
+	Accept(ctx context.Context, path string, info fs.FileInfo, zipFilePath string) bool
 }
 
 type PathFilterFunc func(path string) bool
@@ -48,8 +48,8 @@ func (h *FilteredHandler) Handle(ctx context.Context, f models.File, oldFile mod
 	return nil
 }
 
-// CleanHandler provides a handler for cleaning Files and Folders.
-type CleanHandler interface {
+// PurgeHandler provides a handler for purging missing Files and Folders.
+type PurgeHandler interface {
 	HandleFile(ctx context.Context, fileDeleter *Deleter, fileID models.FileID) error
 	HandleFolder(ctx context.Context, fileDeleter *Deleter, folderID models.FolderID) error
 }

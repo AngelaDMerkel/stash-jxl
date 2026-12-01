@@ -2,13 +2,16 @@ package file
 
 import (
 	"context"
+	gojson "encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/models/jsonschema"
+	"github.com/stashapp/stash/pkg/utils"
 )
 
 var ErrZipFileNotExist = errors.New("zip file does not exist")
@@ -92,6 +95,31 @@ func (i *Importer) fileJSONToFile(ctx context.Context, fileJSON jsonschema.DirEn
 	return nil, errors.New("unknown file type")
 }
 
+func unmarshalFingerprintValue(fp gojson.RawMessage) (interface{}, error) {
+	// try to unmarshal as string first
+	var str string
+	if err := gojson.Unmarshal(fp, &str); err == nil {
+		return str, nil
+	}
+
+	// if that fails, try to unmarshal as number
+	var num gojson.Number
+	if err := gojson.Unmarshal(fp, &num); err == nil {
+		// reject floating point values
+		if strings.Contains(num.String(), ".") {
+			return nil, fmt.Errorf("floating point fingerprint values are not supported: %s", num.String())
+		}
+
+		ret, err := num.Int64()
+		if err != nil {
+			return nil, fmt.Errorf("error parsing fingerprint number: %v", err)
+		}
+		return ret, nil
+	}
+
+	return nil, fmt.Errorf("unable to unmarshal fingerprint value: %s", string(fp))
+}
+
 func (i *Importer) baseFileJSONToBaseFile(ctx context.Context, baseJSON *jsonschema.BaseFile) (*models.BaseFile, error) {
 	baseFile := models.BaseFile{
 		DirEntry: models.DirEntry{
@@ -104,9 +132,32 @@ func (i *Importer) baseFileJSONToBaseFile(ctx context.Context, baseJSON *jsonsch
 	}
 
 	for _, fp := range baseJSON.Fingerprints {
+		fingerprintValue, err := unmarshalFingerprintValue(fp.Fingerprint)
+		if err != nil {
+			return nil, fmt.Errorf("error unmarshaling fingerprint value for type %q: %v", fp.Type, err)
+		}
+
+		// Handle phash: convert hex string to int64, or use legacy int64 values
+		if fp.Type == models.FingerprintTypePhash {
+			switch v := fingerprintValue.(type) {
+			case string:
+				// New format: hex string
+				phash, err := utils.StringToPhash(v)
+				if err != nil {
+					return nil, fmt.Errorf("error parsing phash hex string %q: %v", v, err)
+				} else {
+					fingerprintValue = phash
+				}
+			case int64:
+				// Old format: int64 number
+				// nothing to do
+			default:
+				return nil, fmt.Errorf("unexpected type for phash fingerprint: %T", v)
+			}
+		}
 		baseFile.Fingerprints = append(baseFile.Fingerprints, models.Fingerprint{
 			Type:        fp.Type,
-			Fingerprint: fp.Fingerprint,
+			Fingerprint: fingerprintValue,
 		})
 	}
 
@@ -120,7 +171,7 @@ func (i *Importer) baseFileJSONToBaseFile(ctx context.Context, baseJSON *jsonsch
 func (i *Importer) populateZipFileID(ctx context.Context, f *models.DirEntry) error {
 	zipFilePath := i.Input.DirEntry().ZipFile
 	if zipFilePath != "" {
-		zf, err := i.ReaderWriter.FindByPath(ctx, zipFilePath)
+		zf, err := i.ReaderWriter.FindByPath(ctx, zipFilePath, true)
 		if err != nil {
 			return fmt.Errorf("error finding file by path %q: %v", zipFilePath, err)
 		}
@@ -146,7 +197,7 @@ func (i *Importer) Name() string {
 
 func (i *Importer) FindExistingID(ctx context.Context) (*int, error) {
 	path := i.Input.DirEntry().Path
-	existing, err := i.ReaderWriter.FindByPath(ctx, path)
+	existing, err := i.ReaderWriter.FindByPath(ctx, path, true)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +227,7 @@ func (i *Importer) createFolderHierarchy(ctx context.Context, p string) (*models
 }
 
 func (i *Importer) getOrCreateFolder(ctx context.Context, path string, parent *models.Folder) (*models.Folder, error) {
-	folder, err := i.FolderStore.FindByPath(ctx, path)
+	folder, err := i.FolderStore.FindByPath(ctx, path, true)
 	if err != nil {
 		return nil, err
 	}

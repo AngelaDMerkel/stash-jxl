@@ -6,14 +6,24 @@ import React, {
   useRef,
 } from "react";
 import { Badge, BadgeProps, Button, Overlay, Popover } from "react-bootstrap";
-import { Criterion } from "src/models/list-filter/criteria/criterion";
+import {
+  Criterion,
+  UnsupportedCriterion,
+} from "src/models/list-filter/criteria/criterion";
 import { FormattedMessage, useIntl } from "react-intl";
 import { Icon } from "../Shared/Icon";
-import { faMagnifyingGlass, faTimes } from "@fortawesome/free-solid-svg-icons";
+import {
+  faExclamationTriangle,
+  faMagnifyingGlass,
+  faTimes,
+} from "@fortawesome/free-solid-svg-icons";
 import { BsPrefixProps, ReplaceProps } from "react-bootstrap/esm/helpers";
 import { CustomFieldsCriterion } from "src/models/list-filter/criteria/custom-fields";
 import { useDebounce } from "src/hooks/debounce";
 import cx from "classnames";
+import { useConfigurationContext } from "src/hooks/Config";
+import { PatchContainerComponent } from "src/patch";
+import { View } from "./views";
 
 type TagItemProps = PropsWithChildren<
   ReplaceProps<"span", BsPrefixProps<"span"> & BadgeProps>
@@ -37,9 +47,20 @@ export const FilterTag: React.FC<{
   label: React.ReactNode;
   onClick: React.MouseEventHandler<HTMLSpanElement>;
   onRemove: React.MouseEventHandler<HTMLElement>;
-}> = ({ className, label, onClick, onRemove }) => {
+  unsupported?: boolean;
+}> = ({ className, label, onClick, onRemove, unsupported }) => {
+  function handleClick(e: React.MouseEvent<HTMLSpanElement, MouseEvent>) {
+    if (unsupported) {
+      return;
+    }
+    onClick(e);
+  }
+
   return (
-    <TagItem className={className} onClick={onClick}>
+    <TagItem className={cx(className, { unsupported })} onClick={handleClick}>
+      {unsupported && (
+        <Icon icon={faExclamationTriangle} className="unsupported-icon" />
+      )}
       {label}
       <Button
         variant="secondary"
@@ -103,6 +124,7 @@ const MoreFilterTags: React.FC<{
 
 interface IFilterTagsProps {
   searchTerm?: string;
+  view?: View;
   criteria: Criterion[];
   onEditSearchTerm?: () => void;
   onEditCriterion: (c: Criterion) => void;
@@ -112,8 +134,18 @@ interface IFilterTagsProps {
   truncateOnOverflow?: boolean;
 }
 
+interface IFilterTagExtrasProps {
+  searchTerm?: string;
+  view?: View;
+  criteria: Criterion[];
+}
+
+const FilterTagExtras =
+  PatchContainerComponent<IFilterTagExtrasProps>("FilterTags.Extras");
+
 export const FilterTags: React.FC<IFilterTagsProps> = ({
   searchTerm,
+  view,
   criteria,
   onEditCriterion,
   onRemoveCriterion,
@@ -124,6 +156,9 @@ export const FilterTags: React.FC<IFilterTagsProps> = ({
 }) => {
   const intl = useIntl();
   const ref = useRef<HTMLDivElement>(null);
+
+  const { configuration } = useConfigurationContext();
+  const { sfwContentMode } = configuration.interface;
 
   const [cutoff, setCutoff] = React.useState<number | undefined>();
   const elementGap = 10; // Adjust this value based on your CSS gap or margin
@@ -160,7 +195,7 @@ export const FilterTags: React.FC<IFilterTagsProps> = ({
   }, [truncateOnOverflow, debounceResetCutoff]);
 
   // we need to check this on every render, and the call to setCutoff _should_ be safe
-  /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  /* XXbiome-ignore useExhaustiveDependencies: intentional */
   useLayoutEffect(() => {
     if (!truncateOnOverflow) {
       setCutoff(undefined);
@@ -267,23 +302,22 @@ export const FilterTags: React.FC<IFilterTagsProps> = ({
       });
     }
 
+    const unsupported = criterion instanceof UnsupportedCriterion;
+
     return (
       <FilterTag
         key={criterion.getId()}
-        label={criterion.getLabel(intl)}
+        label={criterion.getLabel(intl, sfwContentMode)}
+        unsupported={unsupported}
         onClick={() => onClickCriterionTag(criterion)}
         onRemove={($event) => onRemoveCriterionTag(criterion, $event)}
       />
     );
   }
 
-  if (criteria.length === 0 && !searchTerm) {
-    return null;
-  }
-
   const className = "wrap-tags filter-tags";
 
-  const filterTags = criteria.map((c) => getFilterTags(c)).flat();
+  const filterTags = criteria.flatMap((c) => getFilterTags(c));
 
   if (searchTerm && searchTerm.length > 0) {
     filterTags.unshift(
@@ -306,19 +340,30 @@ export const FilterTags: React.FC<IFilterTagsProps> = ({
     cutoff !== undefined ? filterTags.slice(0, cutoff) : filterTags;
   const hiddenCriteria = cutoff !== undefined ? filterTags.slice(cutoff) : [];
 
+  const extras = (
+    <FilterTagExtras searchTerm={searchTerm} view={view} criteria={criteria} />
+  );
+
+  if (filterTags.length === 0) {
+    return extras;
+  }
+
   return (
-    <div className={className} ref={ref}>
-      {visibleCriteria}
-      <MoreFilterTags tags={hiddenCriteria} />
-      {filterTags.length >= 3 && (
-        <Button
-          variant="minimal"
-          className="clear-all-button"
-          onClick={() => onRemoveAll()}
-        >
-          <FormattedMessage id="actions.clear" />
-        </Button>
-      )}
-    </div>
+    <>
+      <div className={className} ref={ref}>
+        {visibleCriteria}
+        <MoreFilterTags tags={hiddenCriteria} />
+        {filterTags.length >= 3 && (
+          <Button
+            variant="minimal"
+            className="clear-all-button"
+            onClick={() => onRemoveAll()}
+          >
+            <FormattedMessage id="actions.clear" />
+          </Button>
+        )}
+      </div>
+      {extras}
+    </>
   );
 };

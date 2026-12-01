@@ -1,4 +1,3 @@
-import cloneDeep from "lodash-es/cloneDeep";
 import React, {
   useCallback,
   useEffect,
@@ -7,36 +6,16 @@ import React, {
   useState,
 } from "react";
 import Mousetrap from "mousetrap";
-import { SortDirectionEnum } from "src/core/generated-graphql";
-import {
-  Button,
-  ButtonGroup,
-  Dropdown,
-  Form,
-  OverlayTrigger,
-  Tooltip,
-  InputGroup,
-  Popover,
-  Overlay,
-} from "react-bootstrap";
+import { Button, Form, InputGroup, Popover, Overlay } from "react-bootstrap";
 
 import { Icon } from "../Shared/Icon";
 import { ListFilterModel } from "src/models/list-filter/filter";
 import useFocus from "src/utils/focus";
-import { FormattedMessage, useIntl } from "react-intl";
-import { SavedFilterDropdown } from "./SavedFilterList";
-import {
-  faCaretDown,
-  faCaretUp,
-  faCheck,
-  faRandom,
-} from "@fortawesome/free-solid-svg-icons";
-import { FilterButton } from "./Filters/FilterButton";
+import { useIntl } from "react-intl";
+import { faCheck } from "@fortawesome/free-solid-svg-icons";
 import { useDebounce } from "src/hooks/debounce";
-import { View } from "./views";
 import { ClearableInput } from "../Shared/ClearableInput";
 import { useStopWheelScroll } from "src/utils/form";
-import { ISortByOption } from "src/models/list-filter/filter-options";
 
 export function useDebouncedSearchInput(
   filter: ListFilterModel,
@@ -163,7 +142,7 @@ export const PageSizeSelector: React.FC<{
 
     setCustomPageSizeShowing(false);
 
-    let pp = parseInt(val, 10);
+    const pp = parseInt(val, 10);
     if (Number.isNaN(pp) || pp <= 0) {
       return;
     }
@@ -229,198 +208,4 @@ export const PageSizeSelector: React.FC<{
       </Overlay>
     </div>
   );
-};
-
-export const SortBySelect: React.FC<{
-  className?: string;
-  sortBy: string | undefined;
-  sortDirection: SortDirectionEnum;
-  options: ISortByOption[];
-  onChangeSortBy: (eventKey: string | null) => void;
-  onChangeSortDirection: () => void;
-  onReshuffleRandomSort: () => void;
-}> = ({
-  className,
-  sortBy,
-  sortDirection,
-  options,
-  onChangeSortBy,
-  onChangeSortDirection,
-  onReshuffleRandomSort,
-}) => {
-  const intl = useIntl();
-
-  const currentSortBy = options.find((o) => o.value === sortBy);
-
-  function renderSortByOptions() {
-    return options
-      .map((o) => {
-        return {
-          message: intl.formatMessage({ id: o.messageID }),
-          value: o.value,
-        };
-      })
-      .sort((a, b) => a.message.localeCompare(b.message))
-      .map((option) => (
-        <Dropdown.Item
-          onSelect={onChangeSortBy}
-          key={option.value}
-          className="bg-secondary text-white"
-          eventKey={option.value}
-        >
-          {option.message}
-        </Dropdown.Item>
-      ));
-  }
-
-  return (
-    <Dropdown as={ButtonGroup} className={className}>
-      <InputGroup.Prepend>
-        <Dropdown.Toggle variant="secondary">
-          {currentSortBy
-            ? intl.formatMessage({ id: currentSortBy.messageID })
-            : ""}
-        </Dropdown.Toggle>
-      </InputGroup.Prepend>
-      <Dropdown.Menu className="bg-secondary text-white">
-        {renderSortByOptions()}
-      </Dropdown.Menu>
-      <OverlayTrigger
-        overlay={
-          <Tooltip id="sort-direction-tooltip">
-            {sortDirection === SortDirectionEnum.Asc
-              ? intl.formatMessage({ id: "ascending" })
-              : intl.formatMessage({ id: "descending" })}
-          </Tooltip>
-        }
-      >
-        <Button variant="secondary" onClick={onChangeSortDirection}>
-          <Icon
-            icon={
-              sortDirection === SortDirectionEnum.Asc ? faCaretUp : faCaretDown
-            }
-          />
-        </Button>
-      </OverlayTrigger>
-      {sortBy === "random" && (
-        <OverlayTrigger
-          overlay={
-            <Tooltip id="sort-reshuffle-tooltip">
-              {intl.formatMessage({ id: "actions.reshuffle" })}
-            </Tooltip>
-          }
-        >
-          <Button variant="secondary" onClick={onReshuffleRandomSort}>
-            <Icon icon={faRandom} />
-          </Button>
-        </OverlayTrigger>
-      )}
-    </Dropdown>
-  );
-};
-
-interface IListFilterProps {
-  onFilterUpdate: (newFilter: ListFilterModel) => void;
-  filter: ListFilterModel;
-  view?: View;
-  openFilterDialog: () => void;
-}
-
-export const ListFilter: React.FC<IListFilterProps> = ({
-  onFilterUpdate,
-  filter,
-  openFilterDialog,
-  view,
-}) => {
-  const filterOptions = filter.options;
-
-  useEffect(() => {
-    Mousetrap.bind("r", () => onReshuffleRandomSort());
-
-    return () => {
-      Mousetrap.unbind("r");
-    };
-  });
-
-  function onChangePageSize(pp: number) {
-    const newFilter = cloneDeep(filter);
-    newFilter.itemsPerPage = pp;
-    newFilter.currentPage = 1;
-    onFilterUpdate(newFilter);
-  }
-
-  function onChangeSortDirection() {
-    const newFilter = cloneDeep(filter);
-    if (filter.sortDirection === SortDirectionEnum.Asc) {
-      newFilter.sortDirection = SortDirectionEnum.Desc;
-    } else {
-      newFilter.sortDirection = SortDirectionEnum.Asc;
-    }
-
-    onFilterUpdate(newFilter);
-  }
-
-  function onChangeSortBy(eventKey: string | null) {
-    const newFilter = cloneDeep(filter);
-    newFilter.sortBy = eventKey ?? undefined;
-    newFilter.currentPage = 1;
-    onFilterUpdate(newFilter);
-  }
-
-  function onReshuffleRandomSort() {
-    const newFilter = cloneDeep(filter);
-    newFilter.currentPage = 1;
-    newFilter.randomSeed = -1;
-    onFilterUpdate(newFilter);
-  }
-
-  function render() {
-    return (
-      <>
-        <div className="d-flex">
-          <SearchTermInput filter={filter} onFilterUpdate={onFilterUpdate} />
-        </div>
-
-        <ButtonGroup className="mr-2">
-          <SavedFilterDropdown
-            filter={filter}
-            onSetFilter={(f) => {
-              onFilterUpdate(f);
-            }}
-            view={view}
-          />
-          <OverlayTrigger
-            placement="top"
-            overlay={
-              <Tooltip id="filter-tooltip">
-                <FormattedMessage id="search_filter.name" />
-              </Tooltip>
-            }
-          >
-            <FilterButton
-              onClick={() => openFilterDialog()}
-              count={filter.count()}
-            />
-          </OverlayTrigger>
-        </ButtonGroup>
-
-        <SortBySelect
-          className="mr-2"
-          sortBy={filter.sortBy}
-          sortDirection={filter.sortDirection}
-          options={filterOptions.sortByOptions}
-          onChangeSortBy={onChangeSortBy}
-          onChangeSortDirection={onChangeSortDirection}
-          onReshuffleRandomSort={onReshuffleRandomSort}
-        />
-
-        <PageSizeSelector
-          pageSize={filter.itemsPerPage}
-          setPageSize={onChangePageSize}
-        />
-      </>
-    );
-  }
-
-  return render();
 };

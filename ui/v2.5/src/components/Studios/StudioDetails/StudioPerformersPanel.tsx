@@ -1,7 +1,7 @@
 import React from "react";
 import * as GQL from "src/core/generated-graphql";
 import { useStudioFilterHook } from "src/core/studios";
-import { PerformerList } from "src/components/Performers/PerformerList";
+import { FilteredPerformerList } from "src/components/Performers/PerformerList";
 import { StudiosCriterion } from "src/models/list-filter/criteria/studios";
 import { View } from "src/components/List/views";
 
@@ -20,7 +20,7 @@ export const StudioPerformersPanel: React.FC<IStudioPerformersPanel> = ({
   studioCriterion.value = {
     items: [{ id: studio.id!, label: studio.name || `Studio ${studio.id}` }],
     excluded: [],
-    depth: 0,
+    depth: showChildStudioContent ? -1 : 0,
   };
 
   const extraCriteria = {
@@ -33,7 +33,7 @@ export const StudioPerformersPanel: React.FC<IStudioPerformersPanel> = ({
   const filterHook = useStudioFilterHook(studio, showChildStudioContent);
 
   return (
-    <PerformerList
+    <FilteredPerformerList
       filterHook={filterHook}
       extraCriteria={extraCriteria}
       alterQuery={active}

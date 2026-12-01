@@ -2,6 +2,7 @@ package image
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"io"
@@ -21,6 +22,8 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
+var ErrUnsupportedAVIFInZip = errors.New("AVIF images in zip files is unsupported")
+
 // Decorator adds image specific fields to a File.
 type Decorator struct {
 	FFProbe *ffmpeg.FFProbe
@@ -30,10 +33,20 @@ func (d *Decorator) Decorate(ctx context.Context, fs models.FS, f models.File) (
 	base := f.Base()
 
 	// ignore clips in non-OsFS filesystems as ffprobe cannot read them
+	// TODO - copy to temp file if not an OsFS
 	if _, isOs := fs.(*file.OsFS); !isOs {
-		if strings.EqualFold(filepath.Ext(base.Path), ".jxl") {
-			return d.decorateJXL(fs, f)
+		ext := strings.ToLower(filepath.Ext(base.Path))
+
+		// AVIF images inside zip files are not supported
+		if ext == ".avif" {
+			return nil, fmt.Errorf("%w: %s", ErrUnsupportedAVIFInZip, base.Path)
 		}
+
+		// Go cannot decode JXL from a stream, so extract to a temp file and probe by path
+		if ext == ".jxl" {
+			return d.decorateViaTempFile(fs, f)
+		}
+
 		logger.Debugf("assuming ImageFile for non-OsFS file %q", base.Path)
 		return decorateFallback(fs, f)
 	}
@@ -73,46 +86,26 @@ func (d *Decorator) Decorate(ctx context.Context, fs models.FS, f models.File) (
 		Height:   probe.Height,
 	}
 
+	// FFprobe has a known bug where it returns 0x0 dimensions for some animated WebP files
+	// Fall back to image.DecodeConfig in this case.
+	// See: https://trac.ffmpeg.org/ticket/4907
+	if ret.Width == 0 || ret.Height == 0 {
+		logger.Warnf("FFprobe returned invalid dimensions (%dx%d) for %q, trying fallback decoder", ret.Width, ret.Height, base.Path)
+		c, format, err := decodeConfig(fs, base.Path)
+		if err != nil {
+			logger.Warnf("Fallback decoder failed for %q: %s. Proceeding with original FFprobe result", base.Path, err)
+		} else {
+			ret.Width = c.Width
+			ret.Height = c.Height
+			// Update format if it differs (fallback decoder may be more accurate)
+			if format != "" && format != ret.Format {
+				logger.Debugf("Updating format from %q to %q for %q", ret.Format, format, base.Path)
+				ret.Format = format
+			}
+		}
+	}
+
 	adjustForOrientation(fs, base.Path, ret)
-
-	return ret, nil
-}
-
-func (d *Decorator) decorateJXL(fs models.FS, f models.File) (models.File, error) {
-	reader, err := f.Open(fs)
-	if err != nil {
-		return f, err
-	}
-	defer reader.Close()
-
-	tmp, err := os.CreateTemp("", "stash-*.jxl")
-	if err != nil {
-		return f, err
-	}
-	defer func() {
-		_ = tmp.Close()
-		_ = os.Remove(tmp.Name())
-	}()
-
-	if _, err := io.Copy(tmp, reader); err != nil {
-		return f, err
-	}
-	if err := tmp.Close(); err != nil {
-		return f, err
-	}
-
-	probe, err := d.FFProbe.NewVideoFile(tmp.Name())
-	if err != nil {
-		return f, err
-	}
-
-	ret := &models.ImageFile{
-		BaseFile: f.Base(),
-		Format:   probe.VideoCodec,
-		Width:    probe.Width,
-		Height:   probe.Height,
-	}
-	adjustForOrientation(fs, f.Base().Path, ret)
 
 	return ret, nil
 }
@@ -150,6 +143,46 @@ func decorateFallback(fs models.FS, f models.File) (models.File, error) {
 	}
 
 	adjustForOrientation(fs, path, ret)
+
+	return ret, nil
+}
+
+// decorateViaTempFile extracts a non-OsFS file (e.g. inside a zip) to a temp file so ffprobe can read it by path, for formats like JXL that ffprobe reads but Go cannot decode from a stream.
+func (d *Decorator) decorateViaTempFile(fs models.FS, f models.File) (models.File, error) {
+	base := f.Base()
+
+	r, err := fs.Open(base.Path)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+
+	// preserve the extension so ffprobe can detect the format
+	tmp, err := os.CreateTemp("", "stash-image-*"+filepath.Ext(base.Path))
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(tmp.Name())
+
+	if _, err := io.Copy(tmp, r); err != nil {
+		tmp.Close()
+		return nil, err
+	}
+	tmp.Close()
+
+	probe, err := d.FFProbe.NewVideoFile(tmp.Name())
+	if err != nil {
+		return nil, err
+	}
+
+	ret := &models.ImageFile{
+		BaseFile: base,
+		Format:   probe.VideoCodec,
+		Width:    probe.Width,
+		Height:   probe.Height,
+	}
+
+	adjustForOrientation(fs, base.Path, ret)
 
 	return ret, nil
 }

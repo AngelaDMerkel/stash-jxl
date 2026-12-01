@@ -1,16 +1,18 @@
 import React, { useState } from "react";
 import * as GQL from "src/core/generated-graphql";
 import {
-  ScrapeDialog,
   ScrapedInputGroupRow,
   ScrapedTextAreaRow,
   ScrapedImageRow,
   ScrapedStringListRow,
-} from "src/components/Shared/ScrapeDialog/ScrapeDialog";
+} from "src/components/Shared/ScrapeDialog/ScrapeDialogRow";
+import { ScrapeDialog } from "src/components/Shared/ScrapeDialog/ScrapeDialog";
 import { useIntl } from "react-intl";
 import { uniq } from "lodash-es";
 import { Performer } from "src/components/Performers/PerformerSelect";
 import { sortStoredIdObjects } from "src/utils/data";
+import { sceneAgeFromDate } from "src/utils/scene";
+import { PatchComponent } from "src/patch";
 import {
   ObjectListScrapeResult,
   ObjectScrapeResult,
@@ -43,7 +45,7 @@ interface ISceneScrapeDialogProps {
   onClose: (scrapedScene?: GQL.ScrapedScene) => void;
 }
 
-export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
+const _SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
   scene,
   sceneStudio,
   scenePerformers,
@@ -71,6 +73,9 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
 
   const [date, setDate] = useState<ScrapeResult<string>>(
     new ScrapeResult<string>(scene.date, scraped.date)
+  );
+  const [production_date, setProductionDate] = useState<ScrapeResult<string>>(
+    new ScrapeResult<string>(scene.production_date, scraped.production_date)
   );
   const [director, setDirector] = useState<ScrapeResult<string>>(
     new ScrapeResult<string>(scene.director, scraped.director)
@@ -131,9 +136,10 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
     scraped.groups?.filter((t) => !t.stored_id) ?? []
   );
 
-  const { tags, newTags, scrapedTagsRow } = useScrapedTags(
+  const { tags, newTags, scrapedTagsRow, linkDialog } = useScrapedTags(
     sceneTags,
-    scraped.tags
+    scraped.tags,
+    endpoint
   );
 
   const [details, setDetails] = useState<ScrapeResult<string>>(
@@ -148,6 +154,7 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
     scrapeResult: studio,
     setScrapeResult: setStudio,
     setNewObject: setNewStudio,
+    endpoint,
   });
 
   const createNewPerformer = useCreateScrapedPerformer({
@@ -155,6 +162,7 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
     setScrapeResult: setPerformers,
     newObjects: newPerformers,
     setNewObjects: setNewPerformers,
+    endpoint,
   });
 
   const createNewGroup = useCreateScrapedGroup({
@@ -162,6 +170,7 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
     setScrapeResult: setGroups,
     newObjects: newGroups,
     setNewObjects: setNewGroups,
+    endpoint,
   });
 
   const intl = useIntl();
@@ -173,6 +182,7 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
       code,
       urls,
       date,
+      production_date,
       director,
       studio,
       performers,
@@ -188,7 +198,7 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
     !newStudio
   ) {
     onClose();
-    return <></>;
+    return null;
   }
 
   function makeNewScrapedItem(): GQL.ScrapedSceneDataFragment {
@@ -199,6 +209,7 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
       code: code.getNewValue(),
       urls: urls.getNewValue(),
       date: date.getNewValue(),
+      production_date: production_date.getNewValue(),
       director: director.getNewValue(),
       studio: newStudioValue,
       performers: performers.getNewValue(),
@@ -214,32 +225,45 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
     return (
       <>
         <ScrapedInputGroupRow
+          field="title"
           title={intl.formatMessage({ id: "title" })}
           result={title}
           onChange={(value) => setTitle(value)}
         />
         <ScrapedInputGroupRow
+          field="code"
           title={intl.formatMessage({ id: "scene_code" })}
           result={code}
           onChange={(value) => setCode(value)}
         />
         <ScrapedStringListRow
+          field="urls"
           title={intl.formatMessage({ id: "urls" })}
           result={urls}
           onChange={(value) => setURLs(value)}
         />
         <ScrapedInputGroupRow
+          field="date"
           title={intl.formatMessage({ id: "date" })}
           placeholder="YYYY-MM-DD"
           result={date}
           onChange={(value) => setDate(value)}
         />
         <ScrapedInputGroupRow
+          field="production_date"
+          title={intl.formatMessage({ id: "production_date" })}
+          placeholder="YYYY-MM-DD"
+          result={production_date}
+          onChange={(value) => setProductionDate(value)}
+        />
+        <ScrapedInputGroupRow
+          field="director"
           title={intl.formatMessage({ id: "director" })}
           result={director}
           onChange={(value) => setDirector(value)}
         />
         <ScrapedStudioRow
+          field="studio"
           title={intl.formatMessage({ id: "studios" })}
           result={studio}
           onChange={(value) => setStudio(value)}
@@ -247,14 +271,19 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
           onCreateNew={createNewStudio}
         />
         <ScrapedPerformersRow
+          field="performers"
           title={intl.formatMessage({ id: "performers" })}
           result={performers}
           onChange={(value) => setPerformers(value)}
           newObjects={newPerformers}
           onCreateNew={createNewPerformer}
-          ageFromDate={date.useNewValue ? date.newValue : date.originalValue}
+          ageFromDate={sceneAgeFromDate(
+            production_date.currentValue(),
+            date.currentValue()
+          )}
         />
         <ScrapedGroupsRow
+          field="groups"
           title={intl.formatMessage({ id: "groups" })}
           result={groups}
           onChange={(value) => setGroups(value)}
@@ -263,17 +292,20 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
         />
         {scrapedTagsRow}
         <ScrapedTextAreaRow
+          field="details"
           title={intl.formatMessage({ id: "details" })}
           result={details}
           onChange={(value) => setDetails(value)}
         />
         <ScrapedInputGroupRow
+          field="stash_ids"
           title={intl.formatMessage({ id: "stash_id" })}
           result={stashID}
           locked
           onChange={(value) => setStashID(value)}
         />
         <ScrapedImageRow
+          field="cover_image"
           title={intl.formatMessage({ id: "cover_image" })}
           className="scene-cover"
           result={image}
@@ -283,18 +315,28 @@ export const SceneScrapeDialog: React.FC<ISceneScrapeDialogProps> = ({
     );
   }
 
+  if (linkDialog) {
+    return linkDialog;
+  }
+
   return (
     <ScrapeDialog
       title={intl.formatMessage(
         { id: "dialogs.scrape_entity_title" },
         { entity_type: intl.formatMessage({ id: "scene" }) }
       )}
-      renderScrapeRows={renderScrapeRows}
       onClose={(apply) => {
         onClose(apply ? makeNewScrapedItem() : undefined);
       }}
-    />
+    >
+      {renderScrapeRows()}
+    </ScrapeDialog>
   );
 };
+
+export const SceneScrapeDialog = PatchComponent(
+  "SceneScrapeDialog",
+  _SceneScrapeDialog
+);
 
 export default SceneScrapeDialog;

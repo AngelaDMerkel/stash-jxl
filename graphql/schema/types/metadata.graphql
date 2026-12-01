@@ -10,8 +10,11 @@ input GenerateMetadataInput {
   transcodes: Boolean
   "Generate transcodes even if not required"
   forceTranscodes: Boolean
+  "Generate video phashes during scan"
   phashes: Boolean
   interactiveHeatmapsSpeeds: Boolean
+  "Generate image phashes during scan"
+  imagePhashes: Boolean
   imageThumbnails: Boolean
   clipPreviews: Boolean
 
@@ -19,6 +22,12 @@ input GenerateMetadataInput {
   sceneIDs: [ID!]
   "marker ids to generate for"
   markerIDs: [ID!]
+  "image ids to generate for"
+  imageIDs: [ID!]
+  "gallery ids to generate for"
+  galleryIDs: [ID!]
+  "paths to run generate on, in addition to the other ID lists"
+  paths: [String!]
 
   "overwrite existing media"
   overwrite: Boolean
@@ -85,8 +94,10 @@ input ScanMetadataInput {
   scanGenerateImagePreviews: Boolean
   "Generate sprites during scan"
   scanGenerateSprites: Boolean
-  "Generate phashes during scan"
+  "Generate video phashes during scan"
   scanGeneratePhashes: Boolean
+  "Generate image phashes during scan"
+  scanGenerateImagePhashes: Boolean
   "Generate image thumbnails during scan"
   scanGenerateThumbnails: Boolean
   "Generate image clip previews during scan"
@@ -94,6 +105,45 @@ input ScanMetadataInput {
 
   "Filter options for the scan"
   filter: ScanMetaDataFilterInput
+}
+
+# specifies when to generate metadata during a scan
+enum GenerateTiming {
+  """
+  Generate artifacts before returning from the scan API call.
+  This will block the API call until generation is complete, and is not recommended for large artifacts.
+  Recommended when you want the metadata/artifact to be available immediately after the scan completes (ie covers and phashes).
+  """
+  SYNC
+  """
+  Generate artifacts asynchronously and concurrently with the scan.
+  There is no guarantee that artifacts will be generated when the scan completes.
+  """
+  ASYNC
+}
+
+input ScanFileInput {
+  path: String!
+
+  "Forces a rescan on files even if modification time is unchanged"
+  rescan: Boolean
+
+  "Generate covers during scan"
+  generateCovers: GenerateTiming
+  "Generate video previews during scan"
+  generatePreviews: GenerateTiming
+  "Generate image previews during scan"
+  generateImagePreviews: GenerateTiming
+  "Generate video sprites during scan"
+  generateSprites: GenerateTiming
+  "Generate video phashes during scan"
+  generateVideoPhashes: GenerateTiming
+  "Generate image phashes during scan"
+  generateImagePhashes: GenerateTiming
+  "Generate image thumbnails during scan"
+  generateThumbnails: GenerateTiming
+  "Generate image clip previews during scan"
+  generateClipPreviews: GenerateTiming
 }
 
 type ScanMetadataOptions {
@@ -107,16 +157,54 @@ type ScanMetadataOptions {
   scanGenerateImagePreviews: Boolean!
   "Generate sprites during scan"
   scanGenerateSprites: Boolean!
-  "Generate phashes during scan"
+  "Generate video phashes during scan"
   scanGeneratePhashes: Boolean!
+  "Generate image phashes during scan"
+  scanGenerateImagePhashes: Boolean
   "Generate image thumbnails during scan"
   scanGenerateThumbnails: Boolean!
   "Generate image clip previews during scan"
   scanGenerateClipPreviews: Boolean!
 }
 
+input VerifyPathsInput {
+  paths: [String!]
+
+  """
+  Check zip file contents when checking the existence of files.
+  This can significantly slow down the process, but will ensure removed files within zip files are detected.
+  Only necessary where users modify zip files contents.
+  Defaults to false.
+  """
+  checkZipFileContents: Boolean
+
+  "If true, only logs missing files to the log file and does not make any changes"
+  dryRun: Boolean
+
+  "If true, removes any missing files from the database"
+  purgeMissing: Boolean
+}
+
+input PurgeMissingInput {
+  paths: [String!]
+
+  "If provided, only purge files that have been missing since before this time"
+  missingSinceBefore: Timestamp
+
+  "If true, only logs actions that will be taken to the log file and does not make any changes"
+  dryRun: Boolean
+}
+
 input CleanMetadataInput {
   paths: [String!]
+
+  """
+  Don't check zip file contents when determining whether to clean a file.
+  This can significantly speed up the clean process, but will potentially miss removed files within zip files.
+  Where users do not modify zip files contents directly, this should be safe to use.
+  Defaults to false.
+  """
+  ignoreZipFileContents: Boolean
 
   "Do a dry run. Don't delete any files"
   dryRun: Boolean!
@@ -204,7 +292,9 @@ input IdentifyMetadataOptionsInput {
   setCoverImage: Boolean
   setOrganized: Boolean
   "defaults to true if not provided"
-  includeMalePerformers: Boolean
+  includeMalePerformers: Boolean @deprecated(reason: "Use performerGenders")
+  "Filter to only include performers with these genders. If not provided, all genders are included."
+  performerGenders: [GenderEnum!]
   "defaults to true if not provided"
   skipMultipleMatches: Boolean
   "tag to tag skipped multiple matches with"
@@ -249,7 +339,9 @@ type IdentifyMetadataOptions {
   setCoverImage: Boolean
   setOrganized: Boolean
   "defaults to true if not provided"
-  includeMalePerformers: Boolean
+  includeMalePerformers: Boolean @deprecated(reason: "Use performerGenders")
+  "Filter to only include performers with these genders. If not provided, all genders are included."
+  performerGenders: [GenderEnum!]
   "defaults to true if not provided"
   skipMultipleMatches: Boolean
   "tag to tag skipped multiple matches with"
@@ -310,6 +402,8 @@ input ImportObjectsInput {
 
 input BackupDatabaseInput {
   download: Boolean
+  "If true, blob files will be included in the backup. This can significantly increase the size of the backup and the time it takes to create it, but allows for a complete backup of the system that can be restored without needing access to the original media files."
+  includeBlobs: Boolean
 }
 
 input AnonymiseDatabaseInput {
@@ -344,4 +438,6 @@ input CustomFieldsInput {
   full: Map
   "If populated, only the keys in this map will be updated"
   partial: Map
+  "Remove any keys in this list"
+  remove: [String!]
 }

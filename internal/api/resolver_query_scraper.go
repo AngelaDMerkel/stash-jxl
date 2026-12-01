@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
+	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/match"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/scraper"
@@ -22,10 +24,82 @@ func (r *queryResolver) ListScrapers(ctx context.Context, types []scraper.Scrape
 	return r.scraperCache().ListScrapers(types), nil
 }
 
+func (r *queryResolver) ScraperURLConflicts(ctx context.Context) ([]*ScraperURLConflict, error) {
+	conflicts := r.scraperCache().FindURLConflicts()
+	if len(conflicts) == 0 {
+		return []*ScraperURLConflict{}, nil
+	}
+
+	// package details are only a hint; still report conflicts without them
+	packages, err := scraperPackagesByID(ctx)
+	if err != nil {
+		logger.Warnf("listing installed scraper packages: %v", err)
+	}
+
+	ret := make([]*ScraperURLConflict, len(conflicts))
+	for i, c := range conflicts {
+		ret[i] = &ScraperURLConflict{
+			Type:    c.Type,
+			Scraper: urlConflictSide(c.Scraper, packages),
+			Other:   urlConflictSide(c.Other, packages),
+		}
+	}
+
+	return ret, nil
+}
+
+// scraperPackagesByID maps each scraper ID to the installed package containing
+// its definition file, with the IDs of the other scrapers in that package
+func scraperPackagesByID(ctx context.Context) (map[string]*ScraperURLConflictPackage, error) {
+	pm, err := getPackageManager(PackageTypeScraper)
+	if err != nil {
+		return nil, err
+	}
+
+	installed, err := pm.ListInstalled(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	ret := make(map[string]*ScraperURLConflictPackage)
+	for _, manifest := range installed {
+		var ids []string
+		for _, f := range manifest.Files {
+			if id, ok := scraper.IDFromFile(f); ok {
+				ids = append(ids, id)
+			}
+		}
+
+		p := manifestToPackage(manifest)
+		for _, id := range ids {
+			ret[id] = &ScraperURLConflictPackage{
+				Package:           p,
+				SiblingScraperIds: slices.DeleteFunc(slices.Clone(ids), func(o string) bool { return o == id }),
+			}
+		}
+	}
+
+	return ret, nil
+}
+
+func urlConflictSide(s scraper.URLPatternSource, packages map[string]*ScraperURLConflictPackage) *ScraperURLConflictSide {
+	return &ScraperURLConflictSide{
+		ScraperID:   s.ScraperID,
+		ScraperName: s.ScraperName,
+		Pattern:     s.Pattern,
+		Package:     packages[s.ScraperID],
+	}
+}
+
 func (r *queryResolver) ScrapePerformerURL(ctx context.Context, url string) (*models.ScrapedPerformer, error) {
 	content, err := r.scraperCache().ScrapeURL(ctx, url, scraper.ScrapeContentTypePerformer)
 	if err != nil {
 		return nil, err
+	}
+
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
 	}
 
 	return marshalScrapedPerformer(content)
@@ -55,6 +129,11 @@ func (r *queryResolver) ScrapeSceneURL(ctx context.Context, url string) (*models
 		return nil, err
 	}
 
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
+	}
+
 	ret, err := marshalScrapedScene(content)
 	if err != nil {
 		return nil, err
@@ -67,6 +146,11 @@ func (r *queryResolver) ScrapeGalleryURL(ctx context.Context, url string) (*mode
 	content, err := r.scraperCache().ScrapeURL(ctx, url, scraper.ScrapeContentTypeGallery)
 	if err != nil {
 		return nil, err
+	}
+
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
 	}
 
 	ret, err := marshalScrapedGallery(content)
@@ -83,6 +167,11 @@ func (r *queryResolver) ScrapeImageURL(ctx context.Context, url string) (*models
 		return nil, err
 	}
 
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
+	}
+
 	return marshalScrapedImage(content)
 }
 
@@ -90,6 +179,11 @@ func (r *queryResolver) ScrapeMovieURL(ctx context.Context, url string) (*models
 	content, err := r.scraperCache().ScrapeURL(ctx, url, scraper.ScrapeContentTypeMovie)
 	if err != nil {
 		return nil, err
+	}
+
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
 	}
 
 	ret, err := marshalScrapedMovie(content)
@@ -104,6 +198,11 @@ func (r *queryResolver) ScrapeGroupURL(ctx context.Context, url string) (*models
 	content, err := r.scraperCache().ScrapeURL(ctx, url, scraper.ScrapeContentTypeGroup)
 	if err != nil {
 		return nil, err
+	}
+
+	// don't try to convert nil return value
+	if content == nil {
+		return nil, nil
 	}
 
 	ret, err := marshalScrapedGroup(content)
@@ -201,7 +300,7 @@ func (r *queryResolver) ScrapeSingleScene(ctx context.Context, source scraper.So
 		}
 
 		// TODO - this should happen after any scene is scraped
-		if err := r.matchScenesRelationships(ctx, ret, *source.StashBoxEndpoint); err != nil {
+		if err := r.matchScenesRelationships(ctx, ret, b.Endpoint); err != nil {
 			return nil, err
 		}
 	default:
@@ -245,7 +344,7 @@ func (r *queryResolver) ScrapeMultiScenes(ctx context.Context, source scraper.So
 		// just flatten the slice and pass it in
 		flat := sliceutil.Flatten(ret)
 
-		if err := r.matchScenesRelationships(ctx, flat, *source.StashBoxEndpoint); err != nil {
+		if err := r.matchScenesRelationships(ctx, flat, b.Endpoint); err != nil {
 			return nil, err
 		}
 
@@ -335,7 +434,7 @@ func (r *queryResolver) ScrapeSingleStudio(ctx context.Context, source scraper.S
 		if len(ret) > 0 {
 			if err := r.withReadTxn(ctx, func(ctx context.Context) error {
 				for _, studio := range ret {
-					if err := match.ScrapedStudioHierarchy(ctx, r.repository.Studio, studio, *source.StashBoxEndpoint); err != nil {
+					if err := match.ScrapedStudioHierarchy(ctx, r.repository.Studio, studio, b.Endpoint); err != nil {
 						return err
 					}
 				}
@@ -350,7 +449,63 @@ func (r *queryResolver) ScrapeSingleStudio(ctx context.Context, source scraper.S
 		return nil, nil
 	}
 
-	return nil, errors.New("stash_box_index must be set")
+	return nil, errors.New("stash_box_endpoint must be set")
+}
+
+func (r *queryResolver) ScrapeSingleTag(ctx context.Context, source scraper.Source, input ScrapeSingleTagInput) ([]*models.ScrapedTag, error) {
+	if source.StashBoxIndex != nil || source.StashBoxEndpoint != nil {
+		b, err := resolveStashBox(source.StashBoxIndex, source.StashBoxEndpoint)
+		if err != nil {
+			return nil, err
+		}
+
+		client := r.newStashBoxClient(*b)
+
+		var ret []*models.ScrapedTag
+		query := *input.Query
+		out, err := client.QueryTag(ctx, query)
+
+		if err != nil {
+			return nil, err
+		} else if out != nil {
+			ret = append(ret, out...)
+		}
+
+		if len(ret) > 0 {
+			if err := r.withReadTxn(ctx, func(ctx context.Context) error {
+				for _, tag := range ret {
+					if err := match.ScrapedTag(ctx, r.repository.Tag, tag, b.Endpoint); err != nil {
+						return err
+					}
+				}
+
+				return nil
+			}); err != nil {
+				return nil, err
+			}
+
+			// tag name query returns results that may not match the query exactly.
+			// if there is an exact match, it should be first
+			if query != "" {
+				for i, result := range ret {
+					if strings.EqualFold(result.Name, query) {
+						// prepend exact match to the front of the slice
+						if i != 0 {
+							ret = append([]*models.ScrapedTag{result}, append(ret[:i], ret[i+1:]...)...)
+						}
+
+						break
+					}
+				}
+			}
+
+			return ret, nil
+		}
+
+		return nil, nil
+	}
+
+	return nil, errors.New("stash_box_endpoint must be set")
 }
 
 func (r *queryResolver) ScrapeSinglePerformer(ctx context.Context, source scraper.Source, input ScrapeSinglePerformerInput) ([]*models.ScrapedPerformer, error) {

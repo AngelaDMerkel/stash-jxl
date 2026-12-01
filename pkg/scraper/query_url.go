@@ -16,6 +16,13 @@ func queryURLParametersFromScene(scene *models.Scene) queryURLParameters {
 	ret["checksum"] = scene.Checksum
 	ret["oshash"] = scene.OSHash
 	ret["filename"] = filepath.Base(scene.Path)
+	ret["path"] = scene.Path
+
+	// pull phash from primary file
+	phashFingerprints := scene.Files.Primary().Base().Fingerprints.Filter(models.FingerprintTypePhash)
+	if len(phashFingerprints) > 0 {
+		ret["phash"] = phashFingerprints[0].Value()
+	}
 
 	if scene.Title != "" {
 		ret["title"] = scene.Title
@@ -43,6 +50,7 @@ func queryURLParametersFromScrapedScene(scene models.ScrapedSceneInput) queryURL
 		setField("url", scene.URL)
 	}
 	setField("date", scene.Date)
+	setField("production_date", scene.ProductionDate)
 	setField("details", scene.Details)
 	setField("director", scene.Director)
 	setField("remote_site_id", scene.RemoteSiteID)
@@ -61,6 +69,7 @@ func queryURLParametersFromGallery(gallery *models.Gallery) queryURLParameters {
 
 	if gallery.Path != "" {
 		ret["filename"] = filepath.Base(gallery.Path)
+		ret["path"] = gallery.Path
 	}
 	if gallery.Title != "" {
 		ret["title"] = gallery.Title
@@ -79,6 +88,7 @@ func queryURLParametersFromImage(image *models.Image) queryURLParameters {
 
 	if image.Path != "" {
 		ret["filename"] = filepath.Base(image.Path)
+		ret["path"] = image.Path
 	}
 	if image.Title != "" {
 		ret["title"] = image.Title
@@ -110,7 +120,7 @@ func (p queryURLParameters) constructURL(url string) string {
 }
 
 // replaceURL does a partial URL Replace ( only url parameter is used)
-func replaceURL(url string, scraperConfig scraperTypeConfig) string {
+func replaceURL(url string, scraperConfig ByURLDefinition) string {
 	u := url
 	queryURL := queryURLParameterFromURL(u)
 	if scraperConfig.QueryURLReplacements != nil {

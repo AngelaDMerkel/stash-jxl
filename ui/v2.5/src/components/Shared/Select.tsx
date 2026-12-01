@@ -15,7 +15,7 @@ import CreatableSelect from "react-select/creatable";
 import * as GQL from "src/core/generated-graphql";
 import { useMarkerStrings } from "src/core/StashService";
 import { SelectComponents } from "react-select/dist/declarations/src/components";
-import { ConfigurationContext } from "src/hooks/Config";
+import { useConfigurationContext } from "src/hooks/Config";
 import { objectTitle } from "src/core/files";
 import { defaultMaxOptionsShown } from "src/core/config";
 import { useDebounce } from "src/hooks/debounce";
@@ -108,7 +108,7 @@ const getSelectedItems = (selectedItems: OnChangeValue<Option, boolean>) => {
 const LimitedSelectMenu = <T extends boolean>(
   props: MenuListProps<Option, T, GroupBase<Option>>
 ) => {
-  const { configuration } = React.useContext(ConfigurationContext);
+  const { configuration } = useConfigurationContext();
   const maxOptionsShown =
     configuration?.ui.maxOptionsShown ?? defaultMaxOptionsShown;
 
@@ -121,19 +121,19 @@ const LimitedSelectMenu = <T extends boolean>(
     if (Array.isArray(props.children)) {
       // limit the number of select options showing in the select dropdowns
       // always showing the 'Create "..."' option when it exists
-      let creationOptionIndex = (props.children as React.ReactNode[]).findIndex(
-        (child: React.ReactNode) => {
-          let maybeCreatableOption = child as React.ReactElement<
-            OptionProps<
-              Option & { __isNew__: boolean },
-              T,
-              GroupBase<Option & { __isNew__: boolean }>
-            >,
-            ""
-          >;
-          return maybeCreatableOption?.props?.data?.__isNew__;
-        }
-      );
+      const creationOptionIndex = (
+        props.children as React.ReactNode[]
+      ).findIndex((child: React.ReactNode) => {
+        const maybeCreatableOption = child as React.ReactElement<
+          OptionProps<
+            Option & { __isNew__: boolean },
+            T,
+            GroupBase<Option & { __isNew__: boolean }>
+          >,
+          ""
+        >;
+        return maybeCreatableOption?.props?.data?.__isNew__;
+      });
       if (creationOptionIndex >= maxOptionsShown) {
         setHiddenCount(props.children.length - maxOptionsShown - 1);
         return props.children
@@ -182,10 +182,9 @@ const SelectComponent = <T extends boolean>({
   noOptionsMessage = type !== "tags" ? "None" : null,
 }: ISelectProps<T> & ITypeProps) => {
   const values = items.filter((item) => initialIds?.indexOf(item.value) !== -1);
-  const defaultValue = (isMulti ? values : values[0] ?? null) as OnChangeValue<
-    Option,
-    T
-  >;
+  const defaultValue = (
+    isMulti ? values : (values[0] ?? null)
+  ) as OnChangeValue<Option, T>;
 
   const options = groupHeader
     ? [
@@ -385,7 +384,7 @@ export const FilterSelect: React.FC<IFilterProps & ITypeProps> = (props) => {
     case "groups":
       return <GroupSelect {...props} creatable={false} />;
     case "galleries":
-      return <GallerySelect {...props} />;
+      return <GallerySelect {...props} creatable={false} />;
     default:
       return <TagSelect {...props} creatable={false} />;
   }
@@ -496,6 +495,7 @@ export const ListSelect = <T extends {}>(props: IListSelect<T>) => {
 
 type DisableOption = Option & {
   isDisabled?: boolean;
+  className?: string;
 };
 
 interface ICheckBoxSelectProps {
@@ -510,7 +510,20 @@ export const CheckBoxSelect: React.FC<ICheckBoxSelectProps> = ({
   onChange,
 }) => {
   const Option = (props: OptionProps<DisableOption, true>) => (
-    <reactSelectComponents.Option {...props}>
+    <reactSelectComponents.Option
+      {...props}
+      className={`${props.className || ""} ${props.data.className || ""}`}
+      // data values don't seem to be included in props.innerProps by default
+      innerProps={
+        {
+          ...props.innerProps,
+          "data-value": props.data.value,
+        } as React.DetailedHTMLProps<
+          React.HTMLAttributes<HTMLDivElement>,
+          HTMLDivElement
+        >
+      }
+    >
       <input
         type="checkbox"
         disabled={props.isDisabled}

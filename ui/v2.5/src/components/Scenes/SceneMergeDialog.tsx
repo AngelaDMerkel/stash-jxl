@@ -3,27 +3,37 @@ import React, { useEffect, useMemo, useState } from "react";
 import * as GQL from "src/core/generated-graphql";
 import { Icon } from "../Shared/Icon";
 import { LoadingIndicator } from "../Shared/LoadingIndicator";
-import { StringListSelect, GallerySelect } from "../Shared/Select";
+import { GallerySelect } from "../Shared/Select";
 import * as FormUtils from "src/utils/form";
 import ImageUtils from "src/utils/image";
 import TextUtils from "src/utils/text";
-import { mutateSceneMerge, queryFindScenesByID } from "src/core/StashService";
+import { sceneAgeFromDate } from "src/utils/scene";
+import {
+  mutateSceneMerge,
+  queryFindFullScenesByID,
+} from "src/core/StashService";
 import { FormattedMessage, useIntl } from "react-intl";
 import { useToast } from "src/hooks/Toast";
 import { faExchangeAlt, faSignInAlt } from "@fortawesome/free-solid-svg-icons";
 import {
-  ScrapeDialog,
   ScrapeDialogRow,
+  ScrapedCustomFieldRows,
   ScrapedImageRow,
   ScrapedInputGroupRow,
   ScrapedStringListRow,
   ScrapedTextAreaRow,
-} from "../Shared/ScrapeDialog/ScrapeDialog";
+} from "../Shared/ScrapeDialog/ScrapeDialogRow";
+import { ScrapeDialog } from "../Shared/ScrapeDialog/ScrapeDialog";
 import { clone, uniq } from "lodash-es";
 import { RatingSystem } from "src/components/Shared/Rating/RatingSystem";
 import { ModalComponent } from "../Shared/Modal";
-import { IHasStoredID, sortStoredIdObjects } from "src/utils/data";
 import {
+  idToStoredID,
+  sortStoredIdObjects,
+  uniqIDStoredIDs,
+} from "src/utils/data";
+import {
+  CustomFieldScrapeResults,
   ObjectListScrapeResult,
   ScrapeResult,
   ZeroableScrapeResult,
@@ -36,14 +46,8 @@ import {
   ScrapedTagsRow,
 } from "../Shared/ScrapeDialog/ScrapedObjectsRow";
 import { Scene, SceneSelect } from "src/components/Scenes/SceneSelect";
-
-interface IStashIDsField {
-  values: GQL.StashId[];
-}
-
-const StashIDsField: React.FC<IStashIDsField> = ({ values }) => {
-  return <StringListSelect value={values.map((v) => v.stash_id)} />;
-};
+import { StashIDsField } from "../Shared/StashID";
+import { PatchComponent } from "src/patch";
 
 type MergeOptions = {
   values: GQL.SceneUpdateInput;
@@ -52,9 +56,16 @@ type MergeOptions = {
 };
 
 interface ISceneMergeDetailsProps {
-  sources: GQL.SlimSceneDataFragment[];
-  dest: GQL.SlimSceneDataFragment;
+  sources: GQL.SceneDataFragment[];
+  dest: GQL.SceneDataFragment;
   onClose: (options?: MergeOptions) => void;
+}
+
+function groupToStoredID(o: { group: { id: string; name: string } }) {
+  return {
+    stored_id: o.group.id,
+    name: o.group.name,
+  };
 }
 
 const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
@@ -78,6 +89,9 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
   const [date, setDate] = useState<ScrapeResult<string>>(
     new ScrapeResult<string>(dest.date)
   );
+  const [productionDate, setProductionDate] = useState<ScrapeResult<string>>(
+    new ScrapeResult<string>(dest.production_date)
+  );
 
   const [rating, setRating] = useState(
     new ZeroableScrapeResult<number>(dest.rating100)
@@ -92,20 +106,6 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
   const [playDuration, setPlayDuration] = useState(
     new ScrapeResult<number>(dest.play_duration)
   );
-
-  function idToStoredID(o: { id: string; name: string }) {
-    return {
-      stored_id: o.id,
-      name: o.name,
-    };
-  }
-
-  function groupToStoredID(o: { group: { id: string; name: string } }) {
-    return {
-      stored_id: o.group.id,
-      name: o.group.name,
-    };
-  }
 
   const [studio, setStudio] = useState<ScrapeResult<GQL.ScrapedStudio>>(
     new ScrapeResult<GQL.ScrapedStudio>(
@@ -125,12 +125,6 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
     });
 
     return ret;
-  }
-
-  function uniqIDStoredIDs<T extends IHasStoredID>(objs: T[]) {
-    return objs.filter((o, i) => {
-      return objs.findIndex((oo) => oo.stored_id === o.stored_id) === i;
-    });
   }
 
   const [performers, setPerformers] = useState<
@@ -173,6 +167,10 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
     new ScrapeResult<string>(dest.paths.screenshot)
   );
 
+  const [customFields, setCustomFields] = useState<CustomFieldScrapeResults>(
+    new Map()
+  );
+
   // calculate the values for everything
   // uses the first set value for single value fields, and combines all
   useEffect(() => {
@@ -206,9 +204,16 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
     setCode(
       new ScrapeResult(dest.code, sources.find((s) => s.code)?.code, !dest.code)
     );
-    setURL(new ScrapeResult(dest.urls, uniq(all.map((s) => s.urls).flat())));
+    setURL(new ScrapeResult(dest.urls, uniq(all.flatMap((s) => s.urls))));
     setDate(
       new ScrapeResult(dest.date, sources.find((s) => s.date)?.date, !dest.date)
+    );
+    setProductionDate(
+      new ScrapeResult(
+        dest.production_date,
+        sources.find((s) => s.production_date)?.production_date,
+        !dest.production_date
+      )
     );
 
     const foundStudio = sources.find((s) => s.studio)?.studio;
@@ -229,13 +234,13 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
     setPerformers(
       new ObjectListScrapeResult<GQL.ScrapedPerformer>(
         sortStoredIdObjects(dest.performers.map(idToStoredID)),
-        uniqIDStoredIDs(all.map((s) => s.performers.map(idToStoredID)).flat())
+        uniqIDStoredIDs(all.flatMap((s) => s.performers.map(idToStoredID)))
       )
     );
     setTags(
       new ObjectListScrapeResult<GQL.ScrapedTag>(
         sortStoredIdObjects(dest.tags.map(idToStoredID)),
-        uniqIDStoredIDs(all.map((s) => s.tags.map(idToStoredID)).flat())
+        uniqIDStoredIDs(all.flatMap((s) => s.tags.map(idToStoredID)))
       )
     );
     setDetails(
@@ -249,14 +254,14 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
     setGroups(
       new ObjectListScrapeResult<GQL.ScrapedGroup>(
         sortStoredIdObjects(dest.groups.map(groupToStoredID)),
-        uniqIDStoredIDs(all.map((s) => s.groups.map(groupToStoredID)).flat())
+        uniqIDStoredIDs(all.flatMap((s) => s.groups.map(groupToStoredID)))
       )
     );
 
     setGalleries(
       new ScrapeResult(
         dest.galleries.map((p) => p.id),
-        uniq(all.map((s) => s.galleries.map((p) => p.id)).flat())
+        uniq(all.flatMap((s) => s.galleries.map((p) => p.id)))
       )
     );
 
@@ -300,8 +305,7 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
       new ScrapeResult(
         dest.stash_ids,
         all
-          .map((s) => s.stash_ids)
-          .flat()
+          .flatMap((s) => s.stash_ids)
           .filter((s, index, a) => {
             // remove entries with duplicate endpoints
             return index === a.findIndex((ss) => ss.endpoint === s.endpoint);
@@ -309,33 +313,71 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
       )
     );
 
+    const customFieldNames = new Set<string>(
+      Object.keys(dest.custom_fields ?? {})
+    );
+
+    for (const s of sources) {
+      for (const n of Object.keys(s.custom_fields ?? {})) {
+        customFieldNames.add(n);
+      }
+    }
+
+    setCustomFields(
+      new Map(
+        Array.from(customFieldNames)
+          .sort()
+          .map((field) => {
+            return [
+              field,
+              new ScrapeResult(
+                dest.custom_fields?.[field],
+                sources.find((s) => s.custom_fields?.[field])?.custom_fields?.[
+                  field
+                ],
+                dest.custom_fields?.[field] === undefined
+              ),
+            ];
+          })
+      )
+    );
+
     loadImages();
   }, [sources, dest]);
 
+  const hasCustomFieldValues = useMemo(() => {
+    return hasScrapedValues(Array.from(customFields.values()));
+  }, [customFields]);
+
   // ensure this is updated if fields are changed
   const hasValues = useMemo(() => {
-    return hasScrapedValues([
-      title,
-      code,
-      url,
-      date,
-      rating,
-      oCounter,
-      galleries,
-      studio,
-      performers,
-      groups,
-      tags,
-      details,
-      organized,
-      stashIDs,
-      image,
-    ]);
+    return (
+      hasCustomFieldValues ||
+      hasScrapedValues([
+        title,
+        code,
+        url,
+        date,
+        productionDate,
+        rating,
+        oCounter,
+        galleries,
+        studio,
+        performers,
+        groups,
+        tags,
+        details,
+        organized,
+        stashIDs,
+        image,
+      ])
+    );
   }, [
     title,
     code,
     url,
     date,
+    productionDate,
     rating,
     oCounter,
     galleries,
@@ -347,6 +389,7 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
     organized,
     stashIDs,
     image,
+    hasCustomFieldValues,
   ]);
 
   function renderScrapeRows() {
@@ -372,83 +415,94 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
     return (
       <>
         <ScrapedInputGroupRow
+          field="title"
           title={intl.formatMessage({ id: "title" })}
           result={title}
           onChange={(value) => setTitle(value)}
         />
         <ScrapedInputGroupRow
+          field="code"
           title={intl.formatMessage({ id: "scene_code" })}
           result={code}
           onChange={(value) => setCode(value)}
         />
         <ScrapedStringListRow
+          field="urls"
           title={intl.formatMessage({ id: "urls" })}
           result={url}
           onChange={(value) => setURL(value)}
         />
         <ScrapedInputGroupRow
+          field="date"
           title={intl.formatMessage({ id: "date" })}
           placeholder="YYYY-MM-DD"
           result={date}
           onChange={(value) => setDate(value)}
         />
+        <ScrapedInputGroupRow
+          field="production_date"
+          title={intl.formatMessage({ id: "production_date" })}
+          placeholder="YYYY-MM-DD"
+          result={productionDate}
+          onChange={(value) => setProductionDate(value)}
+        />
         <ScrapeDialogRow
+          field="rating"
           title={intl.formatMessage({ id: "rating" })}
           result={rating}
-          renderOriginalField={() => (
-            <RatingSystem value={rating.originalValue} disabled />
-          )}
-          renderNewField={() => (
-            <RatingSystem value={rating.newValue} disabled />
-          )}
+          originalField={<RatingSystem value={rating.originalValue} disabled />}
+          newField={<RatingSystem value={rating.newValue} disabled />}
           onChange={(value) => setRating(value)}
         />
         <ScrapeDialogRow
+          field="o_count"
           title={intl.formatMessage({ id: "o_count" })}
           result={oCounter}
-          renderOriginalField={() => (
+          originalField={
             <FormControl
               value={oCounter.originalValue ?? 0}
               readOnly
               onChange={() => {}}
               className="bg-secondary text-white border-secondary"
             />
-          )}
-          renderNewField={() => (
+          }
+          newField={
             <FormControl
               value={oCounter.newValue ?? 0}
               readOnly
               onChange={() => {}}
               className="bg-secondary text-white border-secondary"
             />
-          )}
+          }
           onChange={(value) => setOCounter(value)}
         />
         <ScrapeDialogRow
+          field="play_count"
           title={intl.formatMessage({ id: "play_count" })}
           result={playCount}
-          renderOriginalField={() => (
+          originalField={
             <FormControl
               value={playCount.originalValue ?? 0}
               readOnly
               onChange={() => {}}
               className="bg-secondary text-white border-secondary"
             />
-          )}
-          renderNewField={() => (
+          }
+          newField={
             <FormControl
               value={playCount.newValue ?? 0}
               readOnly
               onChange={() => {}}
               className="bg-secondary text-white border-secondary"
             />
-          )}
+          }
           onChange={(value) => setPlayCount(value)}
         />
         <ScrapeDialogRow
+          field="play_duration"
           title={intl.formatMessage({ id: "play_duration" })}
           result={playDuration}
-          renderOriginalField={() => (
+          originalField={
             <FormControl
               value={TextUtils.secondsToTimestamp(
                 playDuration.originalValue ?? 0
@@ -457,21 +511,22 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
               onChange={() => {}}
               className="bg-secondary text-white border-secondary"
             />
-          )}
-          renderNewField={() => (
+          }
+          newField={
             <FormControl
               value={TextUtils.secondsToTimestamp(playDuration.newValue ?? 0)}
               readOnly
               onChange={() => {}}
               className="bg-secondary text-white border-secondary"
             />
-          )}
+          }
           onChange={(value) => setPlayDuration(value)}
         />
         <ScrapeDialogRow
+          field="galleries"
           title={intl.formatMessage({ id: "galleries" })}
           result={galleries}
-          renderOriginalField={() => (
+          originalField={
             <GallerySelect
               className="form-control react-select"
               ids={galleries.originalValue ?? []}
@@ -479,8 +534,8 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
               isMulti
               isDisabled
             />
-          )}
-          renderNewField={() => (
+          }
+          newField={
             <GallerySelect
               className="form-control react-select"
               ids={galleries.newValue ?? []}
@@ -488,73 +543,99 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
               isMulti
               isDisabled
             />
-          )}
+          }
           onChange={(value) => setGalleries(value)}
         />
         <ScrapedStudioRow
+          field="studio"
           title={intl.formatMessage({ id: "studios" })}
           result={studio}
           onChange={(value) => setStudio(value)}
         />
         <ScrapedPerformersRow
+          field="performers"
           title={intl.formatMessage({ id: "performers" })}
           result={performers}
           onChange={(value) => setPerformers(value)}
-          ageFromDate={date.useNewValue ? date.newValue : date.originalValue}
+          ageFromDate={sceneAgeFromDate(
+            productionDate.currentValue(),
+            date.currentValue()
+          )}
         />
         <ScrapedGroupsRow
+          field="groups"
           title={intl.formatMessage({ id: "groups" })}
           result={groups}
           onChange={(value) => setGroups(value)}
         />
         <ScrapedTagsRow
+          field="tags"
           title={intl.formatMessage({ id: "tags" })}
           result={tags}
           onChange={(value) => setTags(value)}
         />
         <ScrapedTextAreaRow
+          field="details"
           title={intl.formatMessage({ id: "details" })}
           result={details}
           onChange={(value) => setDetails(value)}
         />
         <ScrapeDialogRow
+          field="organized"
           title={intl.formatMessage({ id: "organized" })}
           result={organized}
-          renderOriginalField={() => (
+          originalField={
             <FormControl
               value={organized.originalValue ? trueString : falseString}
               readOnly
               onChange={() => {}}
               className="bg-secondary text-white border-secondary"
             />
-          )}
-          renderNewField={() => (
+          }
+          newField={
             <FormControl
               value={organized.newValue ? trueString : falseString}
               readOnly
               onChange={() => {}}
               className="bg-secondary text-white border-secondary"
             />
-          )}
+          }
           onChange={(value) => setOrganized(value)}
         />
         <ScrapeDialogRow
+          field="stash_ids"
           title={intl.formatMessage({ id: "stash_id" })}
           result={stashIDs}
-          renderOriginalField={() => (
-            <StashIDsField values={stashIDs?.originalValue ?? []} />
-          )}
-          renderNewField={() => (
-            <StashIDsField values={stashIDs?.newValue ?? []} />
-          )}
+          originalField={
+            <StashIDsField
+              values={stashIDs?.originalValue ?? []}
+              linkType="scenes"
+            />
+          }
+          newField={
+            <StashIDsField
+              values={stashIDs?.newValue ?? []}
+              linkType="scenes"
+            />
+          }
           onChange={(value) => setStashIDs(value)}
+          alwaysShow={
+            !!stashIDs.originalValue?.length || !!stashIDs.newValue?.length
+          }
         />
         <ScrapedImageRow
+          field="cover_image"
           title={intl.formatMessage({ id: "cover_image" })}
           className="scene-cover"
           result={image}
           onChange={(value) => setImage(value)}
         />
+        {hasCustomFieldValues && (
+          <ScrapedCustomFieldRows
+            results={customFields}
+            onChange={(newCustomFields) => setCustomFields(newCustomFields)}
+          />
+        )}
       </>
     );
   }
@@ -572,6 +653,7 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
         code: code.getNewValue(),
         urls: url.getNewValue(),
         date: date.getNewValue(),
+        production_date: productionDate.getNewValue(),
         rating100: rating.getNewValue(),
         o_counter: oCounter.getNewValue(),
         play_count: playCount.getNewValue(),
@@ -582,8 +664,7 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
         groups: groups.getNewValue()?.map((m) => {
           // find the equivalent group in the original scenes
           const found = all
-            .map((s) => s.groups)
-            .flat()
+            .flatMap((s) => s.groups)
             .find((mm) => mm.group.id === m.stored_id);
           return {
             group_id: m.stored_id!,
@@ -595,6 +676,13 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
         organized: organized.getNewValue(),
         stash_ids: stashIDs.getNewValue(),
         cover_image: coverImage,
+        custom_fields: {
+          partial: Object.fromEntries(
+            Array.from(customFields.entries()).flatMap(([field, v]) =>
+              v.useNewValue ? [[field, v.getNewValue()]] : []
+            )
+          ),
+        },
       },
       includeViewHistory: playCount.getNewValue() !== undefined,
       includeOHistory: oCounter.getNewValue() !== undefined,
@@ -610,14 +698,13 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
     : intl.formatMessage({ id: "dialogs.merge.destination" });
   const sourceLabel = !hasValues
     ? ""
-    : intl.formatMessage({ id: "dialogs.merge.source" });
+    : intl.formatMessage({ id: "dialogs.merge.combined" });
 
   return (
     <ScrapeDialog
       title={dialogTitle}
       existingLabel={destinationLabel}
       scrapedLabel={sourceLabel}
-      renderScrapeRows={renderScrapeRows}
       onClose={(apply) => {
         if (!apply) {
           onClose();
@@ -625,7 +712,9 @@ const SceneMergeDetails: React.FC<ISceneMergeDetailsProps> = ({
           onClose(createValues());
         }
       }}
-    />
+    >
+      {renderScrapeRows()}
+    </ScrapeDialog>
   );
 };
 
@@ -635,175 +724,180 @@ interface ISceneMergeModalProps {
   scenes: { id: string; title: string }[];
 }
 
-export const SceneMergeModal: React.FC<ISceneMergeModalProps> = ({
-  show,
-  onClose,
-  scenes,
-}) => {
-  const [sourceScenes, setSourceScenes] = useState<Scene[]>([]);
-  const [destScene, setDestScene] = useState<Scene[]>([]);
+export const SceneMergeModal: React.FC<ISceneMergeModalProps> = PatchComponent(
+  "SceneMergeModal",
+  ({ show, onClose, scenes }) => {
+    const [sourceScenes, setSourceScenes] = useState<Scene[]>([]);
+    const [destScene, setDestScene] = useState<Scene[]>([]);
 
-  const [loadedSources, setLoadedSources] = useState<
-    GQL.SlimSceneDataFragment[]
-  >([]);
-  const [loadedDest, setLoadedDest] = useState<GQL.SlimSceneDataFragment>();
+    const [loadedSources, setLoadedSources] = useState<GQL.SceneDataFragment[]>(
+      []
+    );
+    const [loadedDest, setLoadedDest] = useState<GQL.SceneDataFragment>();
 
-  const [running, setRunning] = useState(false);
-  const [secondStep, setSecondStep] = useState(false);
+    const [running, setRunning] = useState(false);
+    const [secondStep, setSecondStep] = useState(false);
 
-  const intl = useIntl();
-  const Toast = useToast();
+    const intl = useIntl();
+    const Toast = useToast();
 
-  const title = intl.formatMessage({
-    id: "actions.merge",
-  });
+    const title = intl.formatMessage({
+      id: "actions.merge",
+    });
 
-  useEffect(() => {
-    if (scenes.length > 0) {
-      // set the first scene as the destination, others as source
-      setDestScene([scenes[0]]);
+    const srcIDs = useMemo(() => sourceScenes.map((s) => s.id), [sourceScenes]);
+    const destID = useMemo(
+      () => (destScene[0] ? [destScene[0].id] : []),
+      [destScene]
+    );
 
-      if (scenes.length > 1) {
-        setSourceScenes(scenes.slice(1));
+    useEffect(() => {
+      if (scenes.length > 0) {
+        // set the first scene as the destination, others as source
+        setDestScene([scenes[0]]);
+
+        if (scenes.length > 1) {
+          setSourceScenes(scenes.slice(1));
+        }
+      }
+    }, [scenes]);
+
+    async function loadScenes() {
+      const sceneIDs = sourceScenes.map((s) => parseInt(s.id, 10));
+      sceneIDs.push(parseInt(destScene[0].id, 10));
+      const query = await queryFindFullScenesByID(sceneIDs);
+      const { scenes: loadedScenes } = query.data.findScenes;
+
+      setLoadedDest(loadedScenes.find((s) => s.id === destScene[0].id));
+      setLoadedSources(loadedScenes.filter((s) => s.id !== destScene[0].id));
+      setSecondStep(true);
+    }
+
+    async function onMerge(options: MergeOptions) {
+      const { values, includeViewHistory, includeOHistory } = options;
+      try {
+        setRunning(true);
+        const result = await mutateSceneMerge(
+          destScene[0].id,
+          sourceScenes.map((s) => s.id),
+          values,
+          includeViewHistory,
+          includeOHistory
+        );
+        if (result.data?.sceneMerge) {
+          Toast.success(intl.formatMessage({ id: "toast.merged_scenes" }));
+          onClose(destScene[0].id);
+        }
+      } catch (e) {
+        Toast.error(e);
+      } finally {
+        setRunning(false);
       }
     }
-  }, [scenes]);
 
-  async function loadScenes() {
-    const sceneIDs = sourceScenes.map((s) => parseInt(s.id));
-    sceneIDs.push(parseInt(destScene[0].id));
-    const query = await queryFindScenesByID(sceneIDs);
-    const { scenes: loadedScenes } = query.data.findScenes;
+    function canMerge() {
+      return sourceScenes.length > 0 && destScene.length !== 0;
+    }
 
-    setLoadedDest(loadedScenes.find((s) => s.id === destScene[0].id));
-    setLoadedSources(loadedScenes.filter((s) => s.id !== destScene[0].id));
-    setSecondStep(true);
-  }
+    function switchScenes() {
+      if (sourceScenes.length && destScene.length) {
+        const newDest = sourceScenes[0];
+        setSourceScenes([...sourceScenes.slice(1), destScene[0]]);
+        setDestScene([newDest]);
+      }
+    }
 
-  async function onMerge(options: MergeOptions) {
-    const { values, includeViewHistory, includeOHistory } = options;
-    try {
-      setRunning(true);
-      const result = await mutateSceneMerge(
-        destScene[0].id,
-        sourceScenes.map((s) => s.id),
-        values,
-        includeViewHistory,
-        includeOHistory
+    if (secondStep && destScene.length > 0) {
+      return (
+        <SceneMergeDetails
+          sources={loadedSources}
+          dest={loadedDest!}
+          onClose={(values) => {
+            setSecondStep(false);
+            if (values) {
+              onMerge(values);
+            } else {
+              onClose();
+            }
+          }}
+        />
       );
-      if (result.data?.sceneMerge) {
-        Toast.success(intl.formatMessage({ id: "toast.merged_scenes" }));
-        // refetch the scene
-        await queryFindScenesByID([parseInt(destScene[0].id)]);
-        onClose(destScene[0].id);
-      }
-      onClose();
-    } catch (e) {
-      Toast.error(e);
-    } finally {
-      setRunning(false);
     }
-  }
 
-  function canMerge() {
-    return sourceScenes.length > 0 && destScene.length !== 0;
-  }
-
-  function switchScenes() {
-    if (sourceScenes.length && destScene.length) {
-      const newDest = sourceScenes[0];
-      setSourceScenes([...sourceScenes.slice(1), destScene[0]]);
-      setDestScene([newDest]);
-    }
-  }
-
-  if (secondStep && destScene.length > 0) {
     return (
-      <SceneMergeDetails
-        sources={loadedSources}
-        dest={loadedDest!}
-        onClose={(values) => {
-          if (values) {
-            onMerge(values);
-          } else {
-            onClose();
-          }
+      <ModalComponent
+        show={show}
+        header={title}
+        icon={faSignInAlt}
+        accept={{
+          text: intl.formatMessage({ id: "actions.next_action" }),
+          onClick: () => loadScenes(),
         }}
-      />
+        disabled={!canMerge()}
+        cancel={{
+          variant: "secondary",
+          onClick: () => onClose(),
+        }}
+        isRunning={running}
+      >
+        <div className="form-container row px-3">
+          <div className="col-12 col-lg-6 col-xl-12">
+            <Form.Group controlId="source" as={Row}>
+              {FormUtils.renderLabel({
+                title: intl.formatMessage({ id: "dialogs.merge.source" }),
+                labelProps: {
+                  column: true,
+                  sm: 3,
+                  xl: 12,
+                },
+              })}
+              <Col sm={9} xl={12}>
+                <SceneSelect
+                  isMulti
+                  onSelect={(items) => setSourceScenes(items)}
+                  values={sourceScenes}
+                  menuPortalTarget={document.body}
+                  excludeIds={destID}
+                />
+              </Col>
+            </Form.Group>
+            <Form.Group
+              controlId="switch"
+              as={Row}
+              className="justify-content-center"
+            >
+              <Button
+                variant="secondary"
+                onClick={() => switchScenes()}
+                disabled={!sourceScenes.length || !destScene.length}
+                title={intl.formatMessage({ id: "actions.swap" })}
+              >
+                <Icon className="fa-fw" icon={faExchangeAlt} />
+              </Button>
+            </Form.Group>
+            <Form.Group controlId="destination" as={Row}>
+              {FormUtils.renderLabel({
+                title: intl.formatMessage({
+                  id: "dialogs.merge.destination",
+                }),
+                labelProps: {
+                  column: true,
+                  sm: 3,
+                  xl: 12,
+                },
+              })}
+              <Col sm={9} xl={12}>
+                <SceneSelect
+                  onSelect={(items) => setDestScene(items)}
+                  values={destScene}
+                  menuPortalTarget={document.body}
+                  excludeIds={srcIDs}
+                />
+              </Col>
+            </Form.Group>
+          </div>
+        </div>
+      </ModalComponent>
     );
   }
-
-  return (
-    <ModalComponent
-      show={show}
-      header={title}
-      icon={faSignInAlt}
-      accept={{
-        text: intl.formatMessage({ id: "actions.next_action" }),
-        onClick: () => loadScenes(),
-      }}
-      disabled={!canMerge()}
-      cancel={{
-        variant: "secondary",
-        onClick: () => onClose(),
-      }}
-      isRunning={running}
-    >
-      <div className="form-container row px-3">
-        <div className="col-12 col-lg-6 col-xl-12">
-          <Form.Group controlId="source" as={Row}>
-            {FormUtils.renderLabel({
-              title: intl.formatMessage({ id: "dialogs.merge.source" }),
-              labelProps: {
-                column: true,
-                sm: 3,
-                xl: 12,
-              },
-            })}
-            <Col sm={9} xl={12}>
-              <SceneSelect
-                isMulti
-                onSelect={(items) => setSourceScenes(items)}
-                values={sourceScenes}
-                menuPortalTarget={document.body}
-              />
-            </Col>
-          </Form.Group>
-          <Form.Group
-            controlId="switch"
-            as={Row}
-            className="justify-content-center"
-          >
-            <Button
-              variant="secondary"
-              onClick={() => switchScenes()}
-              disabled={!sourceScenes.length || !destScene.length}
-              title={intl.formatMessage({ id: "actions.swap" })}
-            >
-              <Icon className="fa-fw" icon={faExchangeAlt} />
-            </Button>
-          </Form.Group>
-          <Form.Group controlId="destination" as={Row}>
-            {FormUtils.renderLabel({
-              title: intl.formatMessage({
-                id: "dialogs.merge.destination",
-              }),
-              labelProps: {
-                column: true,
-                sm: 3,
-                xl: 12,
-              },
-            })}
-            <Col sm={9} xl={12}>
-              <SceneSelect
-                onSelect={(items) => setDestScene(items)}
-                values={destScene}
-                menuPortalTarget={document.body}
-              />
-            </Col>
-          </Form.Group>
-        </div>
-      </div>
-    </ModalComponent>
-  );
-};
+);

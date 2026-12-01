@@ -21,6 +21,7 @@ type SetupInput struct {
 	// Empty to indicate $HOME/.stash/config.yml default
 	ConfigLocation string                     `json:"configLocation"`
 	Stashes        []*config.StashConfigInput `json:"stashes"`
+	SFWContentMode bool                       `json:"sfwContentMode"`
 	// Empty to indicate default
 	DatabaseFile string `json:"databaseFile"`
 	// Empty to indicate default
@@ -31,6 +32,10 @@ type SetupInput struct {
 	StoreBlobsInDatabase bool `json:"storeBlobsInDatabase"`
 	// Empty to indicate default
 	BlobsLocation string `json:"blobsLocation"`
+
+	// Initial credentials
+	InitialUsername string `json:"initialUsername"`
+	InitialPassword string `json:"initialPassword"`
 }
 
 type MigrateInput struct {

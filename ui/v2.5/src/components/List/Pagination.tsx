@@ -44,7 +44,7 @@ const PageCount: React.FC<{
   useStopWheelScroll(pageInput);
 
   const pageOptions = useMemo(() => {
-    const maxPagesToShow = 10;
+    const maxPagesToShow = 1000;
     const min = Math.max(1, currentPage - maxPagesToShow / 2);
     const max = Math.min(min + maxPagesToShow, totalPages);
     const pages = [];
@@ -55,7 +55,7 @@ const PageCount: React.FC<{
   }, [totalPages, currentPage]);
 
   function onCustomChangePage() {
-    const newPage = Number.parseInt(pageInput.current?.value ?? "0");
+    const newPage = Number.parseInt(pageInput.current?.value ?? "0", 10);
     if (newPage) {
       onChangePage(newPage);
     }

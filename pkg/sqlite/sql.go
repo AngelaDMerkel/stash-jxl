@@ -71,6 +71,16 @@ func (o sortOptions) validateSort(sort string) error {
 	return fmt.Errorf("invalid sort: %s", sort)
 }
 
+func validateIsMissing(isMissing string, allowed []string) error {
+	for _, v := range allowed {
+		if v == isMissing {
+			return nil
+		}
+	}
+
+	return fmt.Errorf("invalid is_missing field: %s", isMissing)
+}
+
 func getSortDirection(direction string) string {
 	if direction != "ASC" && direction != "DESC" {
 		return "ASC"
@@ -78,6 +88,7 @@ func getSortDirection(direction string) string {
 		return direction
 	}
 }
+
 func getSort(sort string, direction string, tableName string) string {
 	direction = getSortDirection(direction)
 
@@ -86,9 +97,6 @@ func getSort(sort string, direction string, tableName string) string {
 		var relationTableName = strings.TrimSuffix(sort, "_count") // TODO: pluralize?
 		colName := getColumn(relationTableName, "id")
 		return " ORDER BY COUNT(distinct " + colName + ") " + direction
-	case strings.Compare(sort, "filesize") == 0:
-		colName := getColumn(tableName, "size")
-		return " ORDER BY " + colName + " " + direction
 	case strings.HasPrefix(sort, randomSeedPrefix):
 		// seed as a parameter from the UI
 		seedStr := sort[len(randomSeedPrefix):]
@@ -137,6 +145,13 @@ func getCountSort(primaryTable, joinTable, primaryFK, direction string) string {
 	return fmt.Sprintf(" ORDER BY (SELECT COUNT(*) FROM %s AS sort WHERE sort.%s = %s.id) %s", joinTable, primaryFK, primaryTable, getSortDirection(direction))
 }
 
+// getFileSizeSort sorts by the combined size of all files attached to the primary object.
+func getFileSizeSort(primaryTable, joinTable, primaryFK, direction string) string {
+	return fmt.Sprintf(" ORDER BY (SELECT COALESCE(SUM(sort_files.size), 0) FROM %s AS sort INNER JOIN %s AS sort_files ON sort.file_id = sort_files.id WHERE sort.%s = %s.id) %s", joinTable, fileTable, primaryFK, primaryTable, getSortDirection(direction))
+}
+
+// getStringSearchClause returns a sqlClause for searching strings in the provided columns.
+// It is used for includes and excludes string criteria.
 func getStringSearchClause(columns []string, q string, not bool) sqlClause {
 	var likeClauses []string
 	var args []interface{}
@@ -257,8 +272,11 @@ func getDateWhereClause(column string, modifier models.CriterionModifier, value 
 		upper = &u
 	}
 
-	args := []interface{}{value}
-	betweenArgs := []interface{}{value, *upper}
+	valueDate, _ := models.ParseDate(value)
+	date := Date{Date: valueDate.Time}
+
+	args := []interface{}{date}
+	betweenArgs := []interface{}{date, *upper}
 
 	switch modifier {
 	case models.CriterionModifierIsNull:
@@ -361,4 +379,14 @@ func coalesce(column string) string {
 
 func like(v string) string {
 	return "%" + v + "%"
+}
+
+type sqlTable string
+
+func (t sqlTable) Name() string {
+	return string(t)
+}
+
+func (t sqlTable) Col(n string) string {
+	return fmt.Sprintf("%s.%s", string(t), n)
 }

@@ -91,9 +91,9 @@ class DurationUnit {
   ];
 
   private constructor(
-    private readonly singular: string,
-    private readonly plural: string,
-    private readonly shortString: string,
+    public readonly singular: string,
+    public readonly plural: string,
+    public readonly shortString: string,
     public secs: number
   ) {}
 
@@ -275,16 +275,16 @@ const stringToFuzzyDate = (dateString: string) => {
   const parts = dateString.split("-");
   // Invalid date string
   let year = Number(parts[0]);
-  if (isNaN(year)) year = new Date().getFullYear();
+  if (Number.isNaN(year)) year = new Date().getFullYear();
   let monthIndex = 0;
   if (parts.length > 1) {
     monthIndex = Math.max(0, Number(parts[1]) - 1);
-    if (monthIndex > 11 || isNaN(monthIndex)) monthIndex = 0;
+    if (monthIndex > 11 || Number.isNaN(monthIndex)) monthIndex = 0;
   }
   let day = 1;
   if (parts.length > 2) {
     day = Number(parts[2]);
-    if (day > 31 || isNaN(day)) day = 1;
+    if (day > 31 || Number.isNaN(day)) day = 1;
   }
 
   return new Date(year, monthIndex, day, 0, 0, 0, 0);
@@ -336,8 +336,10 @@ function dateTimeToString(date: Date) {
 const getAge = (dateString?: string | null, fromDateString?: string | null) => {
   if (!dateString) return 0;
 
-  const birthdate = stringToDate(dateString);
-  const fromDate = fromDateString ? stringToDate(fromDateString) : new Date();
+  const birthdate = stringToFuzzyDate(dateString);
+  const fromDate = fromDateString
+    ? stringToFuzzyDate(fromDateString)
+    : new Date();
 
   if (!birthdate || !fromDate) return 0;
 
@@ -432,9 +434,9 @@ const domainFromURL = (urlString?: string, url?: URL) => {
   if (url) {
     return url.hostname;
   } else if (urlString) {
-    var urlDomain = "";
+    let urlDomain = "";
     try {
-      var sanitizedUrl = sanitiseURL(urlString);
+      const sanitizedUrl = sanitiseURL(urlString);
       if (sanitizedUrl) {
         urlString = sanitizedUrl;
       }
@@ -451,6 +453,38 @@ const domainFromURL = (urlString?: string, url?: URL) => {
 const formatDate = (intl: IntlShape, date?: string, utc = true) => {
   if (!date) {
     return "";
+  }
+
+  return intl.formatDate(date, {
+    format: "long",
+    timeZone: utc ? "utc" : undefined,
+  });
+};
+
+const formatFuzzyDate = (intl: IntlShape, date?: string, utc = true) => {
+  if (!date) {
+    return "";
+  }
+
+  // handle year or year/month dates
+  const yearMatch = date.match(/^(\d{4})$/);
+  if (yearMatch) {
+    const year = parseInt(yearMatch[1], 10);
+    return intl.formatDate(Date.UTC(year, 0), {
+      year: "numeric",
+      timeZone: utc ? "utc" : undefined,
+    });
+  }
+
+  const yearMonthMatch = date.match(/^(\d{4})-(\d{2})$/);
+  if (yearMonthMatch) {
+    const year = parseInt(yearMonthMatch[1], 10);
+    const month = parseInt(yearMonthMatch[2], 10) - 1;
+    return intl.formatDate(Date.UTC(year, month), {
+      year: "numeric",
+      month: "long",
+      timeZone: utc ? "utc" : undefined,
+    });
   }
 
   return intl.formatDate(date, {
@@ -519,6 +553,7 @@ const TextUtils = {
   sanitiseURL,
   domainFromURL,
   formatDate,
+  formatFuzzyDate,
   formatDateTime,
   secondsAsTimeString,
   abbreviateCounter,

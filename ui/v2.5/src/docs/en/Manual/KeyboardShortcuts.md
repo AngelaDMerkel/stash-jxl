@@ -1,4 +1,4 @@
-# Keyboard Shortcuts
+# Keyboard shortcuts
 
 ## Global shortcuts
 
@@ -6,7 +6,7 @@
 |-------------------|--------|
 | `?` | Display manual |
 
-### Global Navigation
+### Global navigation
 
 | Keyboard sequence | Target page |
 |-------------------|--------|
@@ -30,6 +30,7 @@
 | `v g` | Set view to grid |
 | `v l` | Set view to list |
 | `v w` | Set view to wall |
+| `v t` | Set view to tagger |
 | `+` | Increase zoom slider |
 | `-` | Decrease zoom slider |
 | `←` | Previous page of results |
@@ -40,6 +41,7 @@
 | `Ctrl + End` | Go to last page of results |
 | `s a` | Select all on page |
 | `s n` | Unselect all |
+| `s i` | Invert selection |
 | `e` | Edit selected |
 | `d d` | Delete selected |
 
@@ -62,11 +64,15 @@
 | `,` | Hide/Show sidebar |
 | `.` | Hide/Show scene scrubber |
 | `o` | Increment O-Counter |
+| `d d` | Delete scene |
 | Ratings ||
 | `r {1-5}` | Set rating (stars) |
 | `r 0` | Unset rating (stars) |
 | `r {0-9} {0-9}` | Set rating (decimal - `00` for `10.0`) |
 | ``r ` `` | Unset rating (decimal) |
+| Cover generation ||
+| `c c` | Generate screenshot at current time |
+| `c d` | Generate default screenshot |
 | Playback ||
 | `p n` | Play next scene in queue |
 | `p p` | Play previous scene in queue |
@@ -88,13 +94,13 @@
 | `l` | A/B looping toggle. Press once to set start point. Press again to set end point. Press again to disable loop. |
 | `Shift + l` | Toggle looping of scene when it's over |
 
-### Scene Markers tab shortcuts
+### Scene markers tab shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
 | `n` | Display Create Markers dialog |
 
-### Scene Edit tab shortcuts
+### Scene edit tab shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
@@ -109,7 +115,7 @@
 [//]: # "(| `v` | Focus Groups selector |)"
 [//]: # "(| `t` | Focus Tags selector |)"
 
-## Image Page shortcuts
+## Image page shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
@@ -121,20 +127,34 @@
 | `r {0-9} {0-9}` | Set rating (decimal - `00` for `10.0`) |
 | ``r ` `` | Unset rating (decimal) |
 
-### Image Edit tab shortcuts
+### Image edit tab shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
 | `s s` | Save Scene |
 | `d d` | Delete Scene |
 
-## Groups Page shortcuts
+## Lightbox shortcuts
+
+| Keyboard sequence | Action |
+|-------------------|--------|
+| `←` | Previous image |
+| `→` | Next image |
+| `Escape` | Close lightbox |
+| `d d` | Delete current image |
+| Ratings ||
+| `r {1-5}` | Set rating (stars) |
+| `r 0` | Unset rating (stars) |
+| `r {0-9} {0-9}` | Set rating (decimal - `00` for `10.0`) |
+| ``r ` `` | Unset rating (decimal) |
+
+## Groups page shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
 | `n` | New Group |
 
-## Group Page shortcuts
+## Group page shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
@@ -152,20 +172,20 @@
 [//]: # "Commented until implementation is dealt with"
 [//]: # "(| `u` | Focus Studio selector (in edit mode) |)"
 
-## Markers Page shortcuts
+## Markers page shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
 | `p r` | Play random marker |
 
-## Performers Page shortcuts
+## Performers page shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
 | `n` | New Performer |
 | `p r` | Open random Performer |
 
-## Performer Page shortcuts
+## Performer page shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
@@ -175,7 +195,7 @@
 | `f` | Toggle favourite |
 | `,` | Expand/Collapse Details |
 
-### Performer Edit tab shortcuts
+### Performer edit tab shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
@@ -183,13 +203,13 @@
 | `d d` | Delete Performer |
 | `Ctrl + v` | Paste Performer image |
 
-## Studios Page shortcuts
+## Studios page shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
 | `n` | New Studio |
 
-## Studio Page shortcuts
+## Studio page shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
@@ -199,13 +219,13 @@
 | `,` | Expand/Collapse Details |
 | `Ctrl + v` | Paste Studio image |
 
-## Tags Page shortcuts
+## Tags page shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|
 | `n` | New Tag |
 
-## Tag Page shortcuts
+## Tag page shortcuts
 
 | Keyboard sequence | Action |
 |-------------------|--------|

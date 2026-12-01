@@ -5,12 +5,14 @@ package sqlite_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"path/filepath"
 	"reflect"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/stashapp/stash/pkg/sliceutil"
 	"github.com/stashapp/stash/pkg/sliceutil/intslice"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func loadSceneRelationships(ctx context.Context, expected models.Scene, actual *models.Scene) error {
@@ -94,7 +97,8 @@ func Test_sceneQueryBuilder_Create(t *testing.T) {
 		stashID1     = "stashid1"
 		stashID2     = "stashid2"
 
-		date, _ = models.ParseDate("2003-02-01")
+		date, _           = models.ParseDate("2003-02-01")
+		productionDate, _ = models.ParseDate("2003-01-02")
 
 		videoFile = makeFileWithID(fileIdxStartVideoFiles)
 	)
@@ -107,20 +111,21 @@ func Test_sceneQueryBuilder_Create(t *testing.T) {
 		{
 			"full",
 			models.Scene{
-				Title:        title,
-				Code:         code,
-				Details:      details,
-				Director:     director,
-				URLs:         models.NewRelatedStrings([]string{url}),
-				Date:         &date,
-				Rating:       &rating,
-				Organized:    true,
-				StudioID:     &studioIDs[studioIdxWithScene],
-				CreatedAt:    createdAt,
-				UpdatedAt:    updatedAt,
-				GalleryIDs:   models.NewRelatedIDs([]int{galleryIDs[galleryIdxWithScene]}),
-				TagIDs:       models.NewRelatedIDs([]int{tagIDs[tagIdx1WithDupName], tagIDs[tagIdx1WithScene]}),
-				PerformerIDs: models.NewRelatedIDs([]int{performerIDs[performerIdx1WithScene], performerIDs[performerIdx1WithDupName]}),
+				Title:          title,
+				Code:           code,
+				Details:        details,
+				Director:       director,
+				URLs:           models.NewRelatedStrings([]string{url}),
+				Date:           &date,
+				ProductionDate: &productionDate,
+				Rating:         &rating,
+				Organized:      true,
+				StudioID:       &studioIDs[studioIdxWithScene],
+				CreatedAt:      createdAt,
+				UpdatedAt:      updatedAt,
+				GalleryIDs:     models.NewRelatedIDs([]int{galleryIDs[galleryIdxWithScene]}),
+				TagIDs:         models.NewRelatedIDs([]int{tagIDs[tagIdx1WithScene], tagIDs[tagIdx1WithNothing]}),
+				PerformerIDs:   models.NewRelatedIDs([]int{performerIDs[performerIdx1WithScene], performerIDs[performerIdx1WithDupName]}),
 				Groups: models.NewRelatedGroups([]models.GroupsScenes{
 					{
 						GroupID:    groupIDs[groupIdxWithScene],
@@ -151,22 +156,23 @@ func Test_sceneQueryBuilder_Create(t *testing.T) {
 		{
 			"with file",
 			models.Scene{
-				Title:     title,
-				Code:      code,
-				Details:   details,
-				Director:  director,
-				URLs:      models.NewRelatedStrings([]string{url}),
-				Date:      &date,
-				Rating:    &rating,
-				Organized: true,
-				StudioID:  &studioIDs[studioIdxWithScene],
+				Title:          title,
+				Code:           code,
+				Details:        details,
+				Director:       director,
+				URLs:           models.NewRelatedStrings([]string{url}),
+				Date:           &date,
+				ProductionDate: &productionDate,
+				Rating:         &rating,
+				Organized:      true,
+				StudioID:       &studioIDs[studioIdxWithScene],
 				Files: models.NewRelatedVideoFiles([]*models.VideoFile{
 					videoFile.(*models.VideoFile),
 				}),
 				CreatedAt:    createdAt,
 				UpdatedAt:    updatedAt,
 				GalleryIDs:   models.NewRelatedIDs([]int{galleryIDs[galleryIdxWithScene]}),
-				TagIDs:       models.NewRelatedIDs([]int{tagIDs[tagIdx1WithDupName], tagIDs[tagIdx1WithScene]}),
+				TagIDs:       models.NewRelatedIDs([]int{tagIDs[tagIdx1WithScene], tagIDs[tagIdx1WithNothing]}),
 				PerformerIDs: models.NewRelatedIDs([]int{performerIDs[performerIdx1WithScene], performerIDs[performerIdx1WithDupName]}),
 				Groups: models.NewRelatedGroups([]models.GroupsScenes{
 					{
@@ -328,7 +334,8 @@ func Test_sceneQueryBuilder_Update(t *testing.T) {
 		stashID1     = "stashid1"
 		stashID2     = "stashid2"
 
-		date, _ = models.ParseDate("2003-02-01")
+		date, _           = models.ParseDate("2003-02-01")
+		productionDate, _ = models.ParseDate("2003-01-02")
 	)
 
 	tests := []struct {
@@ -339,21 +346,22 @@ func Test_sceneQueryBuilder_Update(t *testing.T) {
 		{
 			"full",
 			&models.Scene{
-				ID:           sceneIDs[sceneIdxWithGallery],
-				Title:        title,
-				Code:         code,
-				Details:      details,
-				Director:     director,
-				URLs:         models.NewRelatedStrings([]string{url}),
-				Date:         &date,
-				Rating:       &rating,
-				Organized:    true,
-				StudioID:     &studioIDs[studioIdxWithScene],
-				CreatedAt:    createdAt,
-				UpdatedAt:    updatedAt,
-				GalleryIDs:   models.NewRelatedIDs([]int{galleryIDs[galleryIdxWithScene]}),
-				TagIDs:       models.NewRelatedIDs([]int{tagIDs[tagIdx1WithDupName], tagIDs[tagIdx1WithScene]}),
-				PerformerIDs: models.NewRelatedIDs([]int{performerIDs[performerIdx1WithScene], performerIDs[performerIdx1WithDupName]}),
+				ID:             sceneIDs[sceneIdxWithGallery],
+				Title:          title,
+				Code:           code,
+				Details:        details,
+				Director:       director,
+				URLs:           models.NewRelatedStrings([]string{url}),
+				Date:           &date,
+				ProductionDate: &productionDate,
+				Rating:         &rating,
+				Organized:      true,
+				StudioID:       &studioIDs[studioIdxWithScene],
+				CreatedAt:      createdAt,
+				UpdatedAt:      updatedAt,
+				GalleryIDs:     models.NewRelatedIDs([]int{galleryIDs[galleryIdxWithScene]}),
+				TagIDs:         models.NewRelatedIDs([]int{tagIDs[tagIdx1WithScene], tagIDs[tagIdx1WithNothing]}),
+				PerformerIDs:   models.NewRelatedIDs([]int{performerIDs[performerIdx1WithScene], performerIDs[performerIdx1WithDupName]}),
 				Groups: models.NewRelatedGroups([]models.GroupsScenes{
 					{
 						GroupID:    groupIDs[groupIdxWithScene],
@@ -506,18 +514,19 @@ func Test_sceneQueryBuilder_Update(t *testing.T) {
 func clearScenePartial() models.ScenePartial {
 	// leave mandatory fields
 	return models.ScenePartial{
-		Title:        models.OptionalString{Set: true, Null: true},
-		Code:         models.OptionalString{Set: true, Null: true},
-		Details:      models.OptionalString{Set: true, Null: true},
-		Director:     models.OptionalString{Set: true, Null: true},
-		URLs:         &models.UpdateStrings{Mode: models.RelationshipUpdateModeSet},
-		Date:         models.OptionalDate{Set: true, Null: true},
-		Rating:       models.OptionalInt{Set: true, Null: true},
-		StudioID:     models.OptionalInt{Set: true, Null: true},
-		GalleryIDs:   &models.UpdateIDs{Mode: models.RelationshipUpdateModeSet},
-		TagIDs:       &models.UpdateIDs{Mode: models.RelationshipUpdateModeSet},
-		PerformerIDs: &models.UpdateIDs{Mode: models.RelationshipUpdateModeSet},
-		StashIDs:     &models.UpdateStashIDs{Mode: models.RelationshipUpdateModeSet},
+		Title:          models.OptionalString{Set: true, Null: true},
+		Code:           models.OptionalString{Set: true, Null: true},
+		Details:        models.OptionalString{Set: true, Null: true},
+		Director:       models.OptionalString{Set: true, Null: true},
+		URLs:           &models.UpdateStrings{Mode: models.RelationshipUpdateModeSet},
+		Date:           models.OptionalDate{Set: true, Null: true},
+		ProductionDate: models.OptionalDate{Set: true, Null: true},
+		Rating:         models.OptionalInt{Set: true, Null: true},
+		StudioID:       models.OptionalInt{Set: true, Null: true},
+		GalleryIDs:     &models.UpdateIDs{Mode: models.RelationshipUpdateModeSet},
+		TagIDs:         &models.UpdateIDs{Mode: models.RelationshipUpdateModeSet},
+		PerformerIDs:   &models.UpdateIDs{Mode: models.RelationshipUpdateModeSet},
+		StashIDs:       &models.UpdateStashIDs{Mode: models.RelationshipUpdateModeSet},
 	}
 }
 
@@ -540,7 +549,8 @@ func Test_sceneQueryBuilder_UpdatePartial(t *testing.T) {
 		stashID1     = "stashid1"
 		stashID2     = "stashid2"
 
-		date, _ = models.ParseDate("2003-02-01")
+		date, _           = models.ParseDate("2003-02-01")
+		productionDate, _ = models.ParseDate("2003-01-02")
 	)
 
 	tests := []struct {
@@ -562,18 +572,19 @@ func Test_sceneQueryBuilder_UpdatePartial(t *testing.T) {
 					Values: []string{url},
 					Mode:   models.RelationshipUpdateModeSet,
 				},
-				Date:      models.NewOptionalDate(date),
-				Rating:    models.NewOptionalInt(rating),
-				Organized: models.NewOptionalBool(true),
-				StudioID:  models.NewOptionalInt(studioIDs[studioIdxWithScene]),
-				CreatedAt: models.NewOptionalTime(createdAt),
-				UpdatedAt: models.NewOptionalTime(updatedAt),
+				Date:           models.NewOptionalDate(date),
+				ProductionDate: models.NewOptionalDate(productionDate),
+				Rating:         models.NewOptionalInt(rating),
+				Organized:      models.NewOptionalBool(true),
+				StudioID:       models.NewOptionalInt(studioIDs[studioIdxWithScene]),
+				CreatedAt:      models.NewOptionalTime(createdAt),
+				UpdatedAt:      models.NewOptionalTime(updatedAt),
 				GalleryIDs: &models.UpdateIDs{
 					IDs:  []int{galleryIDs[galleryIdxWithScene]},
 					Mode: models.RelationshipUpdateModeSet,
 				},
 				TagIDs: &models.UpdateIDs{
-					IDs:  []int{tagIDs[tagIdx1WithScene], tagIDs[tagIdx1WithDupName]},
+					IDs:  []int{tagIDs[tagIdx1WithScene], tagIDs[tagIdx1WithNothing]},
 					Mode: models.RelationshipUpdateModeSet,
 				},
 				PerformerIDs: &models.UpdateIDs{
@@ -616,20 +627,21 @@ func Test_sceneQueryBuilder_UpdatePartial(t *testing.T) {
 				Files: models.NewRelatedVideoFiles([]*models.VideoFile{
 					makeSceneFile(sceneIdxWithSpacedName),
 				}),
-				Title:        title,
-				Code:         code,
-				Details:      details,
-				Director:     director,
-				URLs:         models.NewRelatedStrings([]string{url}),
-				Date:         &date,
-				Rating:       &rating,
-				Organized:    true,
-				StudioID:     &studioIDs[studioIdxWithScene],
-				CreatedAt:    createdAt,
-				UpdatedAt:    updatedAt,
-				GalleryIDs:   models.NewRelatedIDs([]int{galleryIDs[galleryIdxWithScene]}),
-				TagIDs:       models.NewRelatedIDs([]int{tagIDs[tagIdx1WithDupName], tagIDs[tagIdx1WithScene]}),
-				PerformerIDs: models.NewRelatedIDs([]int{performerIDs[performerIdx1WithScene], performerIDs[performerIdx1WithDupName]}),
+				Title:          title,
+				Code:           code,
+				Details:        details,
+				Director:       director,
+				URLs:           models.NewRelatedStrings([]string{url}),
+				Date:           &date,
+				ProductionDate: &productionDate,
+				Rating:         &rating,
+				Organized:      true,
+				StudioID:       &studioIDs[studioIdxWithScene],
+				CreatedAt:      createdAt,
+				UpdatedAt:      updatedAt,
+				GalleryIDs:     models.NewRelatedIDs([]int{galleryIDs[galleryIdxWithScene]}),
+				TagIDs:         models.NewRelatedIDs([]int{tagIDs[tagIdx1WithScene], tagIDs[tagIdx1WithNothing]}),
+				PerformerIDs:   models.NewRelatedIDs([]int{performerIDs[performerIdx1WithScene], performerIDs[performerIdx1WithDupName]}),
 				Groups: models.NewRelatedGroups([]models.GroupsScenes{
 					{
 						GroupID:    groupIDs[groupIdxWithScene],
@@ -808,7 +820,7 @@ func Test_sceneQueryBuilder_UpdatePartialRelationships(t *testing.T) {
 			sceneIDs[sceneIdxWithTwoTags],
 			models.ScenePartial{
 				TagIDs: &models.UpdateIDs{
-					IDs:  []int{tagIDs[tagIdx1WithDupName], tagIDs[tagIdx1WithGallery]},
+					IDs:  []int{tagIDs[tagIdx1WithGallery], tagIDs[tagIdx1WithNothing]},
 					Mode: models.RelationshipUpdateModeAdd,
 				},
 			},
@@ -816,7 +828,7 @@ func Test_sceneQueryBuilder_UpdatePartialRelationships(t *testing.T) {
 				TagIDs: models.NewRelatedIDs(append(
 					[]int{
 						tagIDs[tagIdx1WithGallery],
-						tagIDs[tagIdx1WithDupName],
+						tagIDs[tagIdx1WithNothing],
 					},
 					indexesToIDs(tagIDs, sceneTags[sceneIdxWithTwoTags])...,
 				)),
@@ -828,14 +840,14 @@ func Test_sceneQueryBuilder_UpdatePartialRelationships(t *testing.T) {
 			sceneIDs[sceneIdxWithTwoTags],
 			models.ScenePartial{
 				TagIDs: &models.UpdateIDs{
-					IDs:  []int{tagIDs[tagIdx1WithDupName], tagIDs[tagIdx1WithDupName]},
+					IDs:  []int{tagIDs[tagIdx1WithNothing], tagIDs[tagIdx1WithNothing]},
 					Mode: models.RelationshipUpdateModeAdd,
 				},
 			},
 			models.Scene{
 				TagIDs: models.NewRelatedIDs(append(
 					[]int{
-						tagIDs[tagIdx1WithDupName],
+						tagIDs[tagIdx1WithNothing],
 					},
 					indexesToIDs(tagIDs, sceneTags[sceneIdxWithTwoTags])...,
 				)),
@@ -1738,6 +1750,12 @@ func Test_sceneQueryBuilder_FindByPath(t *testing.T) {
 			false,
 		},
 		{
+			"case insensitive",
+			strings.ToUpper(getPath(sceneIdxWithSpacedName)),
+			[]*models.Scene{makeSceneWithID(sceneIdxWithSpacedName)},
+			false,
+		},
+		{
 			"invalid",
 			"invalid path",
 			nil,
@@ -2094,10 +2112,107 @@ func sceneQueryQ(ctx context.Context, t *testing.T, sqb models.SceneReader, q st
 	assert.Len(t, scenes, totalScenes)
 }
 
+func createSceneTestFile(ctx context.Context, t *testing.T, basename string, size int64, duration float64) models.FileID {
+	f := &models.VideoFile{
+		BaseFile: &models.BaseFile{
+			Path:           getFilePath(folderIdxWithSceneFiles, basename),
+			Basename:       basename,
+			ParentFolderID: folderIDs[folderIdxWithSceneFiles],
+			Size:           size,
+		},
+		Duration: duration,
+	}
+	if err := db.File.Create(ctx, f); err != nil {
+		t.Fatalf("creating file: %v", err)
+	}
+	return f.ID
+}
+
+// #5503 - total size/duration must include secondary files of equal size/duration
+func TestSceneQueryTotalSizeMultipleFiles(t *testing.T) {
+	withRollbackTxn(func(ctx context.Context) error {
+		sqb := db.Scene
+
+		const fileSize = int64(1234)
+		const fileDuration = float64(100)
+
+		f1 := createSceneTestFile(ctx, t, "multifile-scene-1.mp4", fileSize, fileDuration)
+		f2 := createSceneTestFile(ctx, t, "multifile-scene-2.mp4", fileSize, fileDuration)
+
+		scene := &models.Scene{Title: "multifile scene"}
+		if err := sqb.Create(ctx, scene, []models.FileID{f1, f2}); err != nil {
+			t.Fatalf("creating scene: %v", err)
+		}
+
+		result, err := sqb.Query(ctx, models.SceneQueryOptions{
+			QueryOptions: models.QueryOptions{Count: true},
+			SceneFilter: &models.SceneFilterType{
+				ID: &models.IntCriterionInput{
+					Modifier: models.CriterionModifierEquals,
+					Value:    scene.ID,
+				},
+			},
+			TotalDuration: true,
+			TotalSize:     true,
+		})
+		if err != nil {
+			t.Fatalf("querying scene: %v", err)
+		}
+
+		assert.Equal(t, 1, result.Count)
+		assert.Equal(t, float64(fileSize*2), result.TotalSize)
+		assert.Equal(t, fileDuration*2, result.TotalDuration)
+
+		return nil
+	})
+}
+
+// #7262 - filesize sort must use the combined size of all files
+func TestSceneQuerySortFileSizeMultipleFiles(t *testing.T) {
+	withRollbackTxn(func(ctx context.Context) error {
+		sqb := db.Scene
+
+		// each file is smaller than the single file, but combined they are larger
+		multiFileScene := &models.Scene{Title: "multifile sort scene"}
+		if err := sqb.Create(ctx, multiFileScene, []models.FileID{
+			createSceneTestFile(ctx, t, "sort-multifile-1.mp4", 1000000, 0),
+			createSceneTestFile(ctx, t, "sort-multifile-2.mp4", 1000000, 0),
+		}); err != nil {
+			t.Fatalf("creating scene: %v", err)
+		}
+
+		singleFileScene := &models.Scene{Title: "single file sort scene"}
+		if err := sqb.Create(ctx, singleFileScene, []models.FileID{
+			createSceneTestFile(ctx, t, "sort-singlefile.mp4", 1500000, 0),
+		}); err != nil {
+			t.Fatalf("creating scene: %v", err)
+		}
+
+		sort := "filesize"
+		direction := models.SortDirectionEnumDesc
+		perPage := 2
+		scenes := queryScene(ctx, t, sqb, nil, &models.FindFilterType{
+			Sort:      &sort,
+			Direction: &direction,
+			PerPage:   &perPage,
+		})
+
+		if !assert.Len(t, scenes, 2) {
+			return nil
+		}
+		assert.Equal(t, multiFileScene.ID, scenes[0].ID)
+		assert.Equal(t, singleFileScene.ID, scenes[1].ID)
+
+		return nil
+	})
+}
+
 func TestSceneQuery(t *testing.T) {
 	var (
 		endpoint = sceneStashID(sceneIdxWithGallery).Endpoint
 		stashID  = sceneStashID(sceneIdxWithGallery).StashID
+		stashID2 = sceneStashID(sceneIdxWithPerformer).StashID
+		stashIDs = []*string{&stashID, &stashID2}
 
 		depth = -1
 	)
@@ -2204,6 +2319,60 @@ func TestSceneQuery(t *testing.T) {
 			false,
 		},
 		{
+			"stash ids with endpoint",
+			nil,
+			&models.SceneFilterType{
+				StashIDsEndpoint: &models.StashIDsCriterionInput{
+					Endpoint: &endpoint,
+					StashIDs: stashIDs,
+					Modifier: models.CriterionModifierEquals,
+				},
+			},
+			[]int{sceneIdxWithGallery, sceneIdxWithPerformer},
+			nil,
+			false,
+		},
+		{
+			"exclude stash ids with endpoint",
+			nil,
+			&models.SceneFilterType{
+				StashIDsEndpoint: &models.StashIDsCriterionInput{
+					Endpoint: &endpoint,
+					StashIDs: stashIDs,
+					Modifier: models.CriterionModifierNotEquals,
+				},
+			},
+			nil,
+			[]int{sceneIdxWithGallery, sceneIdxWithPerformer},
+			false,
+		},
+		{
+			"null stash ids with endpoint",
+			nil,
+			&models.SceneFilterType{
+				StashIDsEndpoint: &models.StashIDsCriterionInput{
+					Endpoint: &endpoint,
+					Modifier: models.CriterionModifierIsNull,
+				},
+			},
+			nil,
+			[]int{sceneIdxWithGallery, sceneIdxWithPerformer},
+			false,
+		},
+		{
+			"not null stash ids with endpoint",
+			nil,
+			&models.SceneFilterType{
+				StashIDsEndpoint: &models.StashIDsCriterionInput{
+					Endpoint: &endpoint,
+					Modifier: models.CriterionModifierNotNull,
+				},
+			},
+			[]int{sceneIdxWithGallery, sceneIdxWithPerformer},
+			nil,
+			false,
+		},
+		{
 			"with studio id 0 including child studios",
 			nil,
 			&models.SceneFilterType{
@@ -2215,6 +2384,32 @@ func TestSceneQuery(t *testing.T) {
 			},
 			nil,
 			nil,
+			false,
+		},
+		{
+			"single stash id",
+			nil,
+			&models.SceneFilterType{
+				StashIDCount: &models.IntCriterionInput{
+					Modifier: models.CriterionModifierEquals,
+					Value:    1,
+				},
+			},
+			[]int{sceneIdxWithGallery, sceneIdxWithPerformer},
+			[]int{sceneIdxWithGroup},
+			false,
+		},
+		{
+			"less than one stash id",
+			nil,
+			&models.SceneFilterType{
+				StashIDCount: &models.IntCriterionInput{
+					Modifier: models.CriterionModifierLessThan,
+					Value:    1,
+				},
+			},
+			[]int{sceneIdxWithGroup},
+			[]int{sceneIdxWithGallery, sceneIdxWithPerformer},
 			false,
 		},
 	}
@@ -2484,6 +2679,48 @@ func TestSceneQueryPathAndRating(t *testing.T) {
 	})
 }
 
+// mirrors how the performer scene_count resolver scopes its count: the
+// performer criterion is combined with the surrounding list's filter
+func TestSceneQueryCountPerformerAndStudio(t *testing.T) {
+	performerCriterion := models.MultiCriterionInput{
+		Value:    []string{strconv.Itoa(performerIDs[performerIdxWithTwoSceneStudio])},
+		Modifier: models.CriterionModifierIncludes,
+	}
+
+	withTxn(func(ctx context.Context) error {
+		sqb := db.Scene
+
+		// the performer has one scene in each of two different studios
+		unscoped, err := sqb.QueryCount(ctx, &models.SceneFilterType{
+			Performers: &performerCriterion,
+		}, nil)
+		if err != nil {
+			t.Errorf("Error querying scene count: %s", err.Error())
+			return nil
+		}
+		assert.Equal(t, 2, unscoped)
+
+		scoped, err := sqb.QueryCount(ctx, &models.SceneFilterType{
+			OperatorFilter: models.OperatorFilter[models.SceneFilterType]{
+				And: &models.SceneFilterType{
+					Studios: &models.HierarchicalMultiCriterionInput{
+						Value:    []string{strconv.Itoa(studioIDs[studioIdx1WithTwoScenePerformer])},
+						Modifier: models.CriterionModifierIncludes,
+					},
+				},
+			},
+			Performers: &performerCriterion,
+		}, nil)
+		if err != nil {
+			t.Errorf("Error querying scene count: %s", err.Error())
+			return nil
+		}
+		assert.Equal(t, 1, scoped)
+
+		return nil
+	})
+}
+
 func TestSceneQueryPathNotRating(t *testing.T) {
 	const sceneIdx = 1
 
@@ -2659,6 +2896,21 @@ func verifyString(t *testing.T, value string, criterion models.StringCriterionIn
 	}
 }
 
+func verifyStringList(t *testing.T, values []string, criterion models.StringCriterionInput) {
+	t.Helper()
+	assert := assert.New(t)
+	switch criterion.Modifier {
+	case models.CriterionModifierIsNull:
+		assert.Empty(values)
+	case models.CriterionModifierNotNull:
+		assert.NotEmpty(values)
+	default:
+		for _, v := range values {
+			verifyString(t, v, criterion)
+		}
+	}
+}
+
 func TestSceneQueryRating100(t *testing.T) {
 	const rating = 60
 	ratingCriterion := models.IntCriterionInput{
@@ -2721,6 +2973,33 @@ func verifyIntPtr(t *testing.T, value *int, criterion models.IntCriterionInput) 
 	}
 	if criterion.Modifier == models.CriterionModifierLessThan {
 		assert.True(*value < criterion.Value)
+	}
+}
+
+func verifyDatePtr(t *testing.T, value *models.Date, criterion models.DateCriterionInput) {
+	t.Helper()
+	assert := assert.New(t)
+	if criterion.Modifier == models.CriterionModifierIsNull {
+		assert.Nil(value, "expect is null values to be null")
+	}
+	if criterion.Modifier == models.CriterionModifierNotNull {
+		assert.NotNil(value, "expect not null values to be not null")
+	}
+	if criterion.Modifier == models.CriterionModifierEquals {
+		date, _ := models.ParseDate(criterion.Value)
+		assert.Equal(date, *value)
+	}
+	if criterion.Modifier == models.CriterionModifierNotEquals {
+		date, _ := models.ParseDate(criterion.Value)
+		assert.NotEqual(date, *value)
+	}
+	if criterion.Modifier == models.CriterionModifierGreaterThan {
+		date, _ := models.ParseDate(criterion.Value)
+		assert.True(value.After(date))
+	}
+	if criterion.Modifier == models.CriterionModifierLessThan {
+		date, _ := models.ParseDate(criterion.Value)
+		assert.True(date.After(*value))
 	}
 }
 
@@ -3195,6 +3474,28 @@ func TestSceneQueryIsMissingDate(t *testing.T) {
 	})
 }
 
+func TestSceneQueryIsMissingProductionDate(t *testing.T) {
+	withTxn(func(ctx context.Context) error {
+		sqb := db.Scene
+		isMissing := "production_date"
+		sceneFilter := models.SceneFilterType{
+			IsMissing: &isMissing,
+		}
+
+		scenes := queryScene(ctx, t, sqb, &sceneFilter, nil)
+
+		// one in four scenes have no production date
+		assert.Len(t, scenes, int(math.Ceil(float64(totalScenes)/4)))
+
+		// ensure production date is null
+		for _, scene := range scenes {
+			assert.Nil(t, scene.ProductionDate)
+		}
+
+		return nil
+	})
+}
+
 func TestSceneQueryIsMissingTags(t *testing.T) {
 	withTxn(func(ctx context.Context) error {
 		sqb := db.Scene
@@ -3243,23 +3544,71 @@ func TestSceneQueryIsMissingRating(t *testing.T) {
 }
 
 func TestSceneQueryIsMissingPhash(t *testing.T) {
-	withTxn(func(ctx context.Context) error {
-		sqb := db.Scene
-		isMissing := "phash"
-		sceneFilter := models.SceneFilterType{
-			IsMissing: &isMissing,
-		}
+	isMissing := "phash"
 
-		scenes := queryScene(ctx, t, sqb, &sceneFilter, nil)
+	tests := []struct {
+		name        string
+		filter      models.SceneFilterType
+		includeIdxs []int
+		excludeIdxs []int
+		wantErr     bool
+	}{
+		{
+			"is missing phash",
+			models.SceneFilterType{
+				IsMissing: &isMissing,
+			},
+			[]int{sceneIdxMissingPhash},
+			[]int{sceneIdxWithGroup},
+			false,
+		},
+		{
+			"phash null",
+			models.SceneFilterType{
+				Phash: &models.StringCriterionInput{
+					Modifier: models.CriterionModifierIsNull,
+				},
+			},
+			[]int{sceneIdxMissingPhash},
+			[]int{sceneIdxWithGroup},
+			false,
+		},
+		{
+			"phash distance null",
+			models.SceneFilterType{
+				PhashDistance: &models.PhashDistanceCriterionInput{
+					Modifier: models.CriterionModifierIsNull,
+				},
+			},
+			[]int{sceneIdxMissingPhash},
+			[]int{sceneIdxWithGroup},
+			false,
+		},
+	}
 
-		if !assert.Len(t, scenes, 1) {
-			return nil
-		}
+	for _, tt := range tests {
+		runWithRollbackTxn(t, tt.name, func(t *testing.T, ctx context.Context) {
+			assert := assert.New(t)
 
-		assert.Equal(t, sceneIDs[sceneIdxMissingPhash], scenes[0].ID)
+			results, err := db.Scene.Query(ctx, models.SceneQueryOptions{
+				SceneFilter: &tt.filter,
+			})
+			if (err != nil) != tt.wantErr {
+				t.Errorf("SceneStore.Query() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
 
-		return nil
-	})
+			include := indexesToIDs(sceneIDs, tt.includeIdxs)
+			exclude := indexesToIDs(sceneIDs, tt.excludeIdxs)
+
+			for _, i := range include {
+				assert.Contains(results.IDs, i)
+			}
+			for _, e := range exclude {
+				assert.NotContains(results.IDs, e)
+			}
+		})
+	}
 }
 
 func TestSceneQueryPerformers(t *testing.T) {
@@ -4024,7 +4373,7 @@ func TestSceneQueryPhashDuplicated(t *testing.T) {
 	withTxn(func(ctx context.Context) error {
 		sqb := db.Scene
 		duplicated := true
-		phashCriterion := models.PHashDuplicationCriterionInput{
+		phashCriterion := models.DuplicationCriterionInput{
 			Duplicated: &duplicated,
 		}
 
@@ -4038,7 +4387,10 @@ func TestSceneQueryPhashDuplicated(t *testing.T) {
 
 		duplicated = false
 
-		scenes = queryScene(ctx, t, sqb, &sceneFilter, nil)
+		findFilter := models.FindFilterType{
+			PerPage: ptr(-1),
+		}
+		scenes = queryScene(ctx, t, sqb, &sceneFilter, &findFilter)
 		// -1 for missing phash
 		assert.Len(t, scenes, totalScenes-(dupeScenePhashes*2)-1)
 
@@ -4129,6 +4481,13 @@ func TestSceneQuerySorting(t *testing.T) {
 			"play_duration",
 			models.SortDirectionEnumDesc,
 			sceneIDs[sceneIdx1WithPerformer],
+			-1,
+		},
+		{
+			"performer_age",
+			"performer_age",
+			models.SortDirectionEnumDesc,
+			-1,
 			-1,
 		},
 	}
@@ -4500,7 +4859,7 @@ func TestSceneStore_FindDuplicates(t *testing.T) {
 	withRollbackTxn(func(ctx context.Context) error {
 		distance := 0
 		durationDiff := -1.
-		got, err := qb.FindDuplicates(ctx, distance, durationDiff)
+		got, err := qb.FindDuplicates(ctx, distance, durationDiff, nil)
 		if err != nil {
 			t.Errorf("SceneStore.FindDuplicates() error = %v", err)
 			return nil
@@ -4510,13 +4869,221 @@ func TestSceneStore_FindDuplicates(t *testing.T) {
 
 		distance = 1
 		durationDiff = -1.
-		got, err = qb.FindDuplicates(ctx, distance, durationDiff)
+		got, err = qb.FindDuplicates(ctx, distance, durationDiff, nil)
 		if err != nil {
 			t.Errorf("SceneStore.FindDuplicates() error = %v", err)
 			return nil
 		}
 
 		assert.Len(t, got, dupeScenePhashes)
+
+		return nil
+	})
+}
+
+func TestSceneStore_FindDuplicatesWithFilter(t *testing.T) {
+	qb := db.Scene
+
+	// Helper to create a scene with a specific phash and optional title prefix
+	createDupeScene := func(ctx context.Context, name string, phash int64) (*models.Scene, error) {
+		sceneFile := &models.VideoFile{
+			BaseFile: &models.BaseFile{
+				Basename:       name,
+				ParentFolderID: folderIDs[folderIdxWithSceneFiles],
+				Fingerprints: models.Fingerprints{
+					{Type: models.FingerprintTypeMD5, Fingerprint: name + "_md5"},
+					{Type: models.FingerprintTypeOshash, Fingerprint: name + "_oshash"},
+					{Type: models.FingerprintTypePhash, Fingerprint: phash},
+				},
+			},
+			Duration: 100.0,
+			Width:    1920,
+			Height:   1080,
+		}
+
+		if err := db.File.Create(ctx, sceneFile); err != nil {
+			return nil, err
+		}
+
+		scene := &models.Scene{
+			Title: name,
+		}
+
+		if err := qb.Create(ctx, scene, []models.FileID{sceneFile.ID}); err != nil {
+			return nil, err
+		}
+
+		return scene, nil
+	}
+
+	// Helper to add tags to a scene
+	addSceneTags := func(ctx context.Context, sceneID int, tagIDsToAdd []int) error {
+		_, err := qb.UpdatePartial(ctx, sceneID, models.ScenePartial{
+			TagIDs: &models.UpdateIDs{
+				Mode: models.RelationshipUpdateModeSet,
+				IDs:  tagIDsToAdd,
+			},
+		})
+		return err
+	}
+
+	withRollbackTxn(func(ctx context.Context) error {
+		// Create a test tag to use for filtering
+		err := db.Tag.Create(ctx, &models.CreateTagInput{
+			Tag: &models.Tag{
+				Name: "FindDuplicatesFilterTestTag",
+			},
+		})
+		if err != nil {
+			t.Errorf("failed to create test tag: %v", err)
+			return nil
+		}
+
+		// fetch the tag we just created
+		tagName := "FindDuplicatesFilterTestTag"
+		tags, _, err := db.Tag.Query(ctx, &models.TagFilterType{
+			Name: &models.StringCriterionInput{
+				Value:    tagName,
+				Modifier: models.CriterionModifierEquals,
+			},
+		}, &models.FindFilterType{
+			PerPage: intPtr(1),
+		})
+		if err != nil || len(tags) == 0 {
+			t.Errorf("failed to find test tag: %v", err)
+			return nil
+		}
+		testTagID := tags[0].ID
+
+		// Create two pairs of duplicate scenes:
+		// Pair A: sceneA1 and sceneA2 have the same phash and share a tag
+		// Pair B: sceneB1 and sceneB2 have the same phash but no tag
+
+		const sharedPhash int64 = 999999
+
+		sceneA1, err := createDupeScene(ctx, "FilterTest_A1", sharedPhash)
+		if err != nil {
+			t.Errorf("failed to create sceneA1: %v", err)
+			return nil
+		}
+		sceneA2, err := createDupeScene(ctx, "FilterTest_A2", sharedPhash)
+		if err != nil {
+			t.Errorf("failed to create sceneA2: %v", err)
+			return nil
+		}
+
+		const otherPhash int64 = 888888
+
+		sceneB1, err := createDupeScene(ctx, "FilterTest_B1", otherPhash)
+		if err != nil {
+			t.Errorf("failed to create sceneB1: %v", err)
+			return nil
+		}
+		sceneB2, err := createDupeScene(ctx, "FilterTest_B2", otherPhash)
+		if err != nil {
+			t.Errorf("failed to create sceneB2: %v", err)
+			return nil
+		}
+
+		// Add tag only to pair A
+		if err := addSceneTags(ctx, sceneA1.ID, []int{testTagID}); err != nil {
+			t.Errorf("failed to add tag to sceneA1: %v", err)
+			return nil
+		}
+		if err := addSceneTags(ctx, sceneA2.ID, []int{testTagID}); err != nil {
+			t.Errorf("failed to add tag to sceneA2: %v", err)
+			return nil
+		}
+
+		// Test 1: No filter - should find all duplicates (2 pairs: original + our new ones)
+		distance := 0
+		durationDiff := -1.0
+		got, err := qb.FindDuplicates(ctx, distance, durationDiff, nil)
+		if err != nil {
+			t.Errorf("FindDuplicates(nil filter) error = %v", err)
+			return nil
+		}
+		// Should find at least our 2 new pairs (may find more from pre-populated data)
+		assert.GreaterOrEqual(t, len(got), 2, "nil filter should find at least our 2 new duplicate pairs")
+
+		// Test 2: Filter by tag - should only find pair A (the tagged pair)
+		got, err = qb.FindDuplicates(ctx, distance, durationDiff, &models.SceneFilterType{
+			Tags: &models.HierarchicalMultiCriterionInput{
+				Value:    []string{strconv.Itoa(testTagID)},
+				Modifier: models.CriterionModifierIncludes,
+			},
+		})
+		if err != nil {
+			t.Errorf("FindDuplicates(tag filter) error = %v", err)
+			return nil
+		}
+		// Should find exactly 1 duplicate pair (pair A)
+		assert.Len(t, got, 1, "tag filter should find exactly 1 duplicate pair")
+
+		// Verify the found pair contains our tagged scenes
+		if len(got) == 1 {
+			foundIDs := map[int]bool{}
+			for _, s := range got[0] {
+				foundIDs[s.ID] = true
+			}
+			assert.True(t, foundIDs[sceneA1.ID], "pair A scene 1 should be in results")
+			assert.True(t, foundIDs[sceneA2.ID], "pair A scene 2 should be in results")
+			// Pair B (untagged) should NOT be in the results
+			assert.False(t, foundIDs[sceneB1.ID], "pair B scene 1 should NOT be in tag-filtered results")
+			assert.False(t, foundIDs[sceneB2.ID], "pair B scene 2 should NOT be in tag-filtered results")
+		}
+
+		// Test 3: Filter by tag that no duplicate scene has - should find nothing
+		err = db.Tag.Create(ctx, &models.CreateTagInput{
+			Tag: &models.Tag{
+				Name: "FindDuplicatesFilterTestTag_NonExistent",
+			},
+		})
+		if err != nil {
+			t.Errorf("failed to create non-existent tag: %v", err)
+			return nil
+		}
+		nonExistentTagName := "FindDuplicatesFilterTestTag_NonExistent"
+		tags2, _, err := db.Tag.Query(ctx, &models.TagFilterType{
+			Name: &models.StringCriterionInput{
+				Value:    nonExistentTagName,
+				Modifier: models.CriterionModifierEquals,
+			},
+		}, &models.FindFilterType{
+			PerPage: intPtr(1),
+		})
+		if err != nil || len(tags2) == 0 {
+			t.Errorf("failed to find non-existent tag: %v", err)
+			return nil
+		}
+		nonExistentTagID := tags2[0].ID
+
+		got, err = qb.FindDuplicates(ctx, distance, durationDiff, &models.SceneFilterType{
+			Tags: &models.HierarchicalMultiCriterionInput{
+				Value:    []string{strconv.Itoa(nonExistentTagID)},
+				Modifier: models.CriterionModifierIncludes,
+			},
+		})
+		if err != nil {
+			t.Errorf("FindDuplicates(non-existent tag filter) error = %v", err)
+			return nil
+		}
+		assert.Len(t, got, 0, "non-existent tag filter should find no duplicates")
+
+		// Test 4: Fuzzy match (distance=1) with filter
+		distance = 1
+		got, err = qb.FindDuplicates(ctx, distance, durationDiff, &models.SceneFilterType{
+			Tags: &models.HierarchicalMultiCriterionInput{
+				Value:    []string{strconv.Itoa(testTagID)},
+				Modifier: models.CriterionModifierIncludes,
+			},
+		})
+		if err != nil {
+			t.Errorf("FindDuplicates(fuzzy + tag filter) error = %v", err)
+			return nil
+		}
+		// Should still find pair A with fuzzy matching
+		assert.Len(t, got, 1, "fuzzy + tag filter should find exactly 1 duplicate pair")
 
 		return nil
 	})
@@ -4722,6 +5289,332 @@ func TestSceneStore_SaveActivity(t *testing.T) {
 	}
 }
 
+func TestSceneQueryCustomFields(t *testing.T) {
+	tests := []struct {
+		name        string
+		filter      *models.SceneFilterType
+		includeIdxs []int
+		excludeIdxs []int
+		wantErr     bool
+	}{
+		{
+			"equals",
+			&models.SceneFilterType{
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "string",
+						Modifier: models.CriterionModifierEquals,
+						Value:    []any{getSceneStringValue(sceneIdxWithGallery, "custom")},
+					},
+				},
+			},
+			[]int{sceneIdxWithGallery},
+			nil,
+			false,
+		},
+		{
+			"not equals",
+			&models.SceneFilterType{
+				Title: &models.StringCriterionInput{
+					Value:    getSceneTitle(sceneIdxWithGallery),
+					Modifier: models.CriterionModifierEquals,
+				},
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "string",
+						Modifier: models.CriterionModifierNotEquals,
+						Value:    []any{getSceneStringValue(sceneIdxWithGallery, "custom")},
+					},
+				},
+			},
+			nil,
+			[]int{sceneIdxWithGallery},
+			false,
+		},
+		{
+			"includes",
+			&models.SceneFilterType{
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "string",
+						Modifier: models.CriterionModifierIncludes,
+						Value:    []any{getSceneStringValue(sceneIdxWithGallery, "custom")[9:]},
+					},
+				},
+			},
+			[]int{sceneIdxWithGallery},
+			nil,
+			false,
+		},
+		{
+			"excludes",
+			&models.SceneFilterType{
+				Title: &models.StringCriterionInput{
+					Value:    getSceneTitle(sceneIdxWithGallery),
+					Modifier: models.CriterionModifierEquals,
+				},
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "string",
+						Modifier: models.CriterionModifierExcludes,
+						Value:    []any{getSceneStringValue(sceneIdxWithGallery, "custom")[9:]},
+					},
+				},
+			},
+			nil,
+			[]int{sceneIdxWithGallery},
+			false,
+		},
+		{
+			"regex",
+			&models.SceneFilterType{
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "string",
+						Modifier: models.CriterionModifierMatchesRegex,
+						Value:    []any{".*17_custom"},
+					},
+				},
+			},
+			[]int{sceneIdxWithTwoPerformerTag},
+			nil,
+			false,
+		},
+		{
+			"invalid regex",
+			&models.SceneFilterType{
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "string",
+						Modifier: models.CriterionModifierMatchesRegex,
+						Value:    []any{"["},
+					},
+				},
+			},
+			nil,
+			nil,
+			true,
+		},
+		{
+			"not matches regex",
+			&models.SceneFilterType{
+				Title: &models.StringCriterionInput{
+					Value:    getSceneTitle(sceneIdxWithTwoPerformerTag),
+					Modifier: models.CriterionModifierEquals,
+				},
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "string",
+						Modifier: models.CriterionModifierNotMatchesRegex,
+						Value:    []any{".*17_custom"},
+					},
+				},
+			},
+			nil,
+			[]int{sceneIdxWithTwoPerformerTag},
+			false,
+		},
+		{
+			"invalid not matches regex",
+			&models.SceneFilterType{
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "string",
+						Modifier: models.CriterionModifierNotMatchesRegex,
+						Value:    []any{"["},
+					},
+				},
+			},
+			nil,
+			nil,
+			true,
+		},
+		{
+			"null",
+			&models.SceneFilterType{
+				Title: &models.StringCriterionInput{
+					Value:    getSceneTitle(sceneIdxWithGallery),
+					Modifier: models.CriterionModifierEquals,
+				},
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "not existing",
+						Modifier: models.CriterionModifierIsNull,
+					},
+				},
+			},
+			[]int{sceneIdxWithGallery},
+			nil,
+			false,
+		},
+		{
+			"not null",
+			&models.SceneFilterType{
+				Title: &models.StringCriterionInput{
+					Value:    getSceneTitle(sceneIdxWithGallery),
+					Modifier: models.CriterionModifierEquals,
+				},
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "string",
+						Modifier: models.CriterionModifierNotNull,
+					},
+				},
+			},
+			[]int{sceneIdxWithGallery},
+			nil,
+			false,
+		},
+		{
+			"between",
+			&models.SceneFilterType{
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "real",
+						Modifier: models.CriterionModifierBetween,
+						Value:    []any{0.15, 0.25},
+					},
+				},
+			},
+			[]int{sceneIdxWithPerformer},
+			nil,
+			false,
+		},
+		{
+			"not between",
+			&models.SceneFilterType{
+				Title: &models.StringCriterionInput{
+					Value:    getSceneTitle(sceneIdxWithPerformer),
+					Modifier: models.CriterionModifierEquals,
+				},
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "real",
+						Modifier: models.CriterionModifierNotBetween,
+						Value:    []any{0.15, 0.25},
+					},
+				},
+			},
+			nil,
+			[]int{sceneIdxWithPerformer},
+			false,
+		},
+		{
+			"json number greater than",
+			&models.SceneFilterType{
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "real",
+						Modifier: models.CriterionModifierGreaterThan,
+						Value:    []any{json.Number("0.15")},
+					},
+				},
+			},
+			[]int{sceneIdxWithPerformer},
+			[]int{sceneIdxWithGallery},
+			false,
+		},
+		{
+			"json number equals",
+			&models.SceneFilterType{
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "real",
+						Modifier: models.CriterionModifierEquals,
+						Value:    []any{json.Number("0.2")},
+					},
+				},
+			},
+			[]int{sceneIdxWithPerformer},
+			[]int{sceneIdxWithGallery},
+			false,
+		},
+		{
+			"json number between",
+			&models.SceneFilterType{
+				CustomFields: []models.CustomFieldCriterionInput{
+					{
+						Field:    "real",
+						Modifier: models.CriterionModifierBetween,
+						Value:    []any{json.Number("0.15"), json.Number("0.25")},
+					},
+				},
+			},
+			[]int{sceneIdxWithPerformer},
+			[]int{sceneIdxWithGallery},
+			false,
+		},
+		{
+			"nested performer json number greater than",
+			&models.SceneFilterType{
+				PerformersFilter: &models.PerformerFilterType{
+					CustomFields: []models.CustomFieldCriterionInput{
+						{
+							Field:    "real",
+							Modifier: models.CriterionModifierGreaterThan,
+							Value:    []any{json.Number("0.15")},
+						},
+					},
+				},
+			},
+			[]int{sceneIdxWithTwoPerformers},
+			[]int{sceneIdxWithPerformer},
+			false,
+		},
+		{
+			"nested performer json number less than",
+			&models.SceneFilterType{
+				PerformersFilter: &models.PerformerFilterType{
+					CustomFields: []models.CustomFieldCriterionInput{
+						{
+							Field:    "real",
+							Modifier: models.CriterionModifierLessThan,
+							Value:    []any{json.Number("0.15")},
+						},
+					},
+				},
+			},
+			[]int{sceneIdxWithTwoPerformers},
+			[]int{sceneIdxWithPerformer},
+			false,
+		},
+	}
+
+	for _, tt := range tests {
+		runWithRollbackTxn(t, tt.name, func(t *testing.T, ctx context.Context) {
+			assert := assert.New(t)
+
+			result, err := db.Scene.Query(ctx, models.SceneQueryOptions{
+				SceneFilter: tt.filter,
+			})
+			if (err != nil) != tt.wantErr {
+				t.Errorf("SceneStore.Query() error = %v, wantErr %v", err, tt.wantErr)
+			}
+
+			if err != nil {
+				return
+			}
+
+			scenes, err := result.Resolve(ctx)
+			if err != nil {
+				t.Errorf("SceneStore.Query().Resolve() error = %v", err)
+				return
+			}
+
+			ids := scenesToIDs(scenes)
+			include := indexesToIDs(sceneIDs, tt.includeIdxs)
+			exclude := indexesToIDs(sceneIDs, tt.excludeIdxs)
+
+			for _, i := range include {
+				assert.Contains(ids, i)
+			}
+			for _, e := range exclude {
+				assert.NotContains(ids, e)
+			}
+		})
+	}
+}
+
 // TODO Count
 // TODO SizeCount
 
@@ -4796,5 +5689,90 @@ func TestSceneStore_CountUniqueViews(t *testing.T) {
 		assert.Equal(t, currentCount+1, newCount)
 
 		return nil
+	})
+}
+
+func TestSceneQueryPerformerAgeUsesProductionDate(t *testing.T) {
+	runWithRollbackTxn(t, "performer age uses production date", func(t *testing.T, ctx context.Context) {
+		assert := assert.New(t)
+
+		birthdate, err := models.ParseDate("1990-01-01")
+		require.NoError(t, err)
+		releaseDate, err := models.ParseDate("2020-01-01")
+		require.NoError(t, err)
+		productionDate, err := models.ParseDate("2010-01-01")
+		require.NoError(t, err)
+
+		performer := models.Performer{
+			Name:      "performer-production-date-age",
+			Birthdate: &birthdate,
+		}
+		require.NoError(t, db.Performer.Create(ctx, &models.CreatePerformerInput{Performer: &performer}))
+
+		// shot ten years before it was released - the performer was 20 at the
+		// time, not 30
+		withProductionDate := models.Scene{
+			Title:          "scene-with-production-date",
+			Date:           &releaseDate,
+			ProductionDate: &productionDate,
+			PerformerIDs:   models.NewRelatedIDs([]int{performer.ID}),
+		}
+		require.NoError(t, db.Scene.Create(ctx, &withProductionDate, nil))
+
+		// no production date - falls back to the release date
+		withoutProductionDate := models.Scene{
+			Title:        "scene-without-production-date",
+			Date:         &releaseDate,
+			PerformerIDs: models.NewRelatedIDs([]int{performer.ID}),
+		}
+		require.NoError(t, db.Scene.Create(ctx, &withoutProductionDate, nil))
+
+		queryIDs := func(age int) []int {
+			sceneFilter := models.SceneFilterType{
+				PerformerAge: &models.IntCriterionInput{
+					Value:    age,
+					Modifier: models.CriterionModifierEquals,
+				},
+			}
+
+			scenes := queryScene(ctx, t, db.Scene, &sceneFilter, nil)
+			ids := make([]int, len(scenes))
+			for i, s := range scenes {
+				ids[i] = s.ID
+			}
+			return ids
+		}
+
+		atTwenty := queryIDs(20)
+		assert.Contains(atTwenty, withProductionDate.ID)
+		assert.NotContains(atTwenty, withoutProductionDate.ID)
+
+		atThirty := queryIDs(30)
+		assert.Contains(atThirty, withoutProductionDate.ID)
+		assert.NotContains(atThirty, withProductionDate.ID)
+
+		// the performer_age sort must use the same date, so the scene shot
+		// earlier sorts as the younger one
+		findIndex := func(scenes []*models.Scene, id int) int {
+			for i, s := range scenes {
+				if s.ID == id {
+					return i
+				}
+			}
+			return -1
+		}
+
+		asc := models.SortDirectionEnumAsc
+		sortBy := "performer_age"
+		sorted := queryScene(ctx, t, db.Scene, nil, &models.FindFilterType{
+			Sort:      &sortBy,
+			Direction: &asc,
+		})
+
+		withIdx := findIndex(sorted, withProductionDate.ID)
+		withoutIdx := findIndex(sorted, withoutProductionDate.ID)
+		assert.NotEqual(-1, withIdx)
+		assert.NotEqual(-1, withoutIdx)
+		assert.Less(withIdx, withoutIdx)
 	})
 }

@@ -18,12 +18,11 @@ type FolderQueryOptions struct {
 type FolderFilterType struct {
 	OperatorFilter[FolderFilterType]
 
-	Path     *StringCriterionInput `json:"path,omitempty"`
-	Basename *StringCriterionInput `json:"basename,omitempty"`
-	// Filter by parent directory path
-	Dir          *StringCriterionInput            `json:"dir,omitempty"`
+	Path         *StringCriterionInput            `json:"path,omitempty"`
+	Basename     *StringCriterionInput            `json:"basename,omitempty"`
 	ParentFolder *HierarchicalMultiCriterionInput `json:"parent_folder,omitempty"`
 	ZipFile      *MultiCriterionInput             `json:"zip_file,omitempty"`
+	MissingSince *TimestampCriterionInput         `json:"missing_since"`
 	// Filter by modification time
 	ModTime      *TimestampCriterionInput `json:"mod_time,omitempty"`
 	GalleryCount *IntCriterionInput       `json:"gallery_count,omitempty"`

@@ -89,7 +89,7 @@ func Test_FolderStore_Create(t *testing.T) {
 			assert.Equal(copy, s)
 
 			// ensure can find the folder
-			found, err := qb.FindByPath(ctx, path)
+			found, err := qb.FindByPath(ctx, path, true)
 			if err != nil {
 				t.Errorf("FolderStore.Find() error = %v", err)
 			}
@@ -180,14 +180,12 @@ func Test_FolderStore_Update(t *testing.T) {
 				return
 			}
 
-			s, err := qb.FindByPath(ctx, path)
+			s, err := qb.FindByPath(ctx, path, true)
 			if err != nil {
 				t.Errorf("FolderStore.Find() error = %v", err)
 			}
 
 			assert.Equal(copy, *s)
-
-			return
 		})
 	}
 }
@@ -228,7 +226,7 @@ func Test_FolderStore_FindByPath(t *testing.T) {
 
 	for _, tt := range tests {
 		runWithRollbackTxn(t, tt.name, func(t *testing.T, ctx context.Context) {
-			got, err := qb.FindByPath(ctx, tt.path)
+			got, err := qb.FindByPath(ctx, tt.path, true)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("FolderStore.FindByPath() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -236,6 +234,120 @@ func Test_FolderStore_FindByPath(t *testing.T) {
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("FolderStore.FindByPath() = %v, want %v", got, tt.want)
 			}
+		})
+	}
+}
+
+func TestFolderStore_FindByPathCaseInsensitiveTreatsLikeWildcardsLiterally(t *testing.T) {
+	qb := db.Folder
+
+	runWithRollbackTxn(t, "literal wildcards", func(t *testing.T, ctx context.Context) {
+		now := time.Now()
+		makeTestFolder := func(path string) *models.Folder {
+			return &models.Folder{
+				Path: path,
+				DirEntry: models.DirEntry{
+					ModTime: now,
+				},
+				CreatedAt: now,
+				UpdatedAt: now,
+			}
+		}
+
+		ambiguous := makeTestFolder("folder_lookup_AB1")
+		if !assert.NoError(t, qb.Create(ctx, ambiguous)) {
+			return
+		}
+
+		got, err := qb.FindByPath(ctx, "folder_lookup_A_1", false)
+		assert.NoError(t, err)
+		assert.Nil(t, got)
+
+		got, err = qb.FindByPath(ctx, "folder_lookup_A%1", false)
+		assert.NoError(t, err)
+		assert.Nil(t, got)
+
+		literalUnderscore := makeTestFolder("folder_lookup_A_1")
+		if !assert.NoError(t, qb.Create(ctx, literalUnderscore)) {
+			return
+		}
+
+		got, err = qb.FindByPath(ctx, "FOLDER_LOOKUP_a_1", false)
+		assert.NoError(t, err)
+		if assert.NotNil(t, got) {
+			assert.Equal(t, literalUnderscore.ID, got.ID)
+		}
+	})
+}
+
+func Test_FolderStore_GetManyParentFolderIDs(t *testing.T) {
+	var empty []models.FolderID
+	emptyResult := [][]models.FolderID{empty}
+	tests := []struct {
+		name            string
+		parentFolderIDs []models.FolderID
+		want            [][]models.FolderID
+		wantErr         bool
+	}{
+		{
+			"valid with parent folders",
+			[]models.FolderID{folderIDs[folderIdxWithParentFolder]},
+			[][]models.FolderID{
+				{
+					folderIDs[folderIdxWithSubFolder],
+					folderIDs[folderIdxRoot],
+				},
+			},
+			false,
+		},
+		{
+			"valid multiple folders",
+			[]models.FolderID{
+				folderIDs[folderIdxWithParentFolder],
+				folderIDs[folderIdxWithSceneFiles],
+			},
+			[][]models.FolderID{
+				{
+					folderIDs[folderIdxWithSubFolder],
+					folderIDs[folderIdxRoot],
+				},
+				{
+					folderIDs[folderIdxForObjectFiles],
+					folderIDs[folderIdxRoot],
+				},
+			},
+			false,
+		},
+		{
+			"valid without parent folders",
+			[]models.FolderID{folderIDs[folderIdxRoot]},
+			emptyResult,
+			false,
+		},
+		{
+			"invalid folder id",
+			[]models.FolderID{invalidFolderID},
+			emptyResult,
+			// does not error, just returns empty result
+			false,
+		},
+	}
+
+	qb := db.Folder
+
+	for _, tt := range tests {
+		runWithRollbackTxn(t, tt.name, func(t *testing.T, ctx context.Context) {
+			assert := assert.New(t)
+			got, err := qb.GetManyParentFolderIDs(ctx, tt.parentFolderIDs)
+			if (err != nil) != tt.wantErr {
+				assert.Errorf(err, "FolderStore.GetManyParentFolderIDs() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if tt.wantErr {
+				return
+			}
+
+			assert.Equal(got, tt.want)
 		})
 	}
 }

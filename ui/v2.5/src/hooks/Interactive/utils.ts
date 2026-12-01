@@ -1,5 +1,5 @@
 import { getPlayer } from "src/components/ScenePlayer/util";
-import type { VideoJsPlayer } from "video.js";
+import type VideoJsPlayer from "video.js/dist/types/player";
 import * as GQL from "src/core/generated-graphql";
 
 export interface IDeviceSettings {
@@ -16,9 +16,11 @@ export interface IInteractiveClientProviderOptions {
   defaultClientProvider?: IInteractiveClientProvider;
   stashConfig?: GQL.ConfigDataFragment;
 }
-export interface IInteractiveClientProvider {
-  (options: IInteractiveClientProviderOptions): IInteractiveClient;
-}
+
+// convert this to interface if more methods are added
+export type IInteractiveClientProvider = (
+  options: IInteractiveClientProviderOptions
+) => IInteractiveClient;
 
 /**
  * Interface that is used for InteractiveProvider

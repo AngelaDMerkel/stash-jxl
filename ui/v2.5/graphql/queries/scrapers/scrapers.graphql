@@ -53,12 +53,33 @@ query ListGroupScrapers {
   }
 }
 
+query ScraperURLConflicts {
+  scraperURLConflicts {
+    type
+    scraper {
+      ...ScraperURLConflictSideData
+    }
+    other {
+      ...ScraperURLConflictSideData
+    }
+  }
+}
+
 query ScrapeSingleStudio(
   $source: ScraperSourceInput!
   $input: ScrapeSingleStudioInput!
 ) {
   scrapeSingleStudio(source: $source, input: $input) {
     ...ScrapedStudioData
+  }
+}
+
+query ScrapeSingleTag(
+  $source: ScraperSourceInput!
+  $input: ScrapeSingleTagInput!
+) {
+  scrapeSingleTag(source: $source, input: $input) {
+    ...ScrapedSceneTagData
   }
 }
 

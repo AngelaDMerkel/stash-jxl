@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import { Button, Col, Form, Row } from "react-bootstrap";
 import {
@@ -6,12 +6,13 @@ import {
   mutateMetadataExport,
   mutateBackupDatabase,
   mutateMetadataImport,
-  mutateMetadataClean,
+  mutateVerifyPaths,
   mutateAnonymiseDatabase,
   mutateMigrateSceneScreenshots,
   mutateMigrateBlobs,
   mutateOptimiseDatabase,
   mutateCleanGenerated,
+  mutatePurgeMissing,
 } from "src/core/StashService";
 import { useToast } from "src/hooks/Toast";
 import downloadFile from "src/utils/download";
@@ -22,29 +23,34 @@ import { SettingSection } from "../SettingSection";
 import { BooleanSetting, Setting } from "../Inputs";
 import { ManualLink } from "src/components/Help/context";
 import { Icon } from "src/components/Shared/Icon";
-import { ConfigurationContext } from "src/hooks/Config";
+import { useConfigurationContext } from "src/hooks/Config";
 import { FolderSelect } from "src/components/Shared/FolderSelect/FolderSelect";
 import {
+  faBoxArchive,
+  faExclamationTriangle,
   faMinus,
   faPlus,
   faQuestionCircle,
   faTrashAlt,
 } from "@fortawesome/free-solid-svg-icons";
 import { CleanGeneratedDialog } from "./CleanGeneratedDialog";
+import { useSettings } from "../context";
 
-interface ICleanDialog {
+interface IPathSelectDialog {
   pathSelection?: boolean;
-  dryRun: boolean;
+  headerID: string;
+  message?: React.ReactNode;
   onClose: (paths?: string[]) => void;
 }
 
-const CleanDialog: React.FC<ICleanDialog> = ({
+const PathSelectDialog: React.FC<IPathSelectDialog> = ({
   pathSelection = false,
-  dryRun,
+  headerID,
+  message,
   onClose,
 }) => {
   const intl = useIntl();
-  const { configuration } = React.useContext(ConfigurationContext);
+  const { configuration } = useConfigurationContext();
 
   const libraryPaths = configuration?.general.stashes.map((s) => s.path);
 
@@ -61,24 +67,14 @@ const CleanDialog: React.FC<ICleanDialog> = ({
     }
   }
 
-  let msg;
-  if (dryRun) {
-    msg = (
-      <p>{intl.formatMessage({ id: "actions.tasks.dry_mode_selected" })}</p>
-    );
-  } else {
-    msg = (
-      <p>{intl.formatMessage({ id: "actions.tasks.clean_confirm_message" })}</p>
-    );
-  }
-
   return (
     <ModalComponent
       show
+      header={<FormattedMessage id={headerID} />}
       icon={faTrashAlt}
       disabled={pathSelection && paths.length === 0}
       accept={{
-        text: intl.formatMessage({ id: "actions.clean" }),
+        text: intl.formatMessage({ id: headerID }),
         variant: "danger",
         onClick: () => onClose(paths),
       }}
@@ -122,34 +118,257 @@ const CleanDialog: React.FC<ICleanDialog> = ({
           ) : undefined}
         </div>
 
-        {msg}
+        {message}
       </div>
     </ModalComponent>
   );
 };
 
-interface ICleanOptions {
-  options: GQL.CleanMetadataInput;
-  setOptions: (s: GQL.CleanMetadataInput) => void;
+interface IVerifyDialog {
+  pathSelection?: boolean;
+  dryRun: boolean;
+  purgeMissing: boolean;
+  onClose: (paths?: string[]) => void;
 }
 
-const CleanOptions: React.FC<ICleanOptions> = ({
+const VerifyDialog: React.FC<IVerifyDialog> = ({
+  pathSelection,
+  dryRun,
+  purgeMissing,
+  onClose,
+}) => {
+  const intl = useIntl();
+
+  let msg: React.ReactNode;
+  if (dryRun) {
+    msg = (
+      <p>{intl.formatMessage({ id: "actions.tasks.dry_mode_selected" })}</p>
+    );
+  } else if (purgeMissing) {
+    msg = (
+      <p>
+        {intl.formatMessage({
+          id: "actions.tasks.verify_purge_confirm_message",
+        })}
+      </p>
+    );
+  }
+
+  return (
+    <PathSelectDialog
+      pathSelection={pathSelection}
+      headerID="actions.verify_files"
+      message={msg}
+      onClose={onClose}
+    />
+  );
+};
+
+interface IVerifyOptions {
+  options: GQL.VerifyPathsInput;
+  setOptions: (s: GQL.VerifyPathsInput) => void;
+}
+
+const VerifyOptions: React.FC<IVerifyOptions> = ({
   options,
   setOptions: setOptionsState,
 }) => {
-  function setOptions(input: Partial<GQL.CleanMetadataInput>) {
+  function setOptions(input: Partial<GQL.VerifyPathsInput>) {
     setOptionsState({ ...options, ...input });
   }
 
   return (
     <>
       <BooleanSetting
-        id="clean-dryrun"
-        checked={options.dryRun}
-        headingID="config.tasks.only_dry_run"
+        id="verify-check-zip-contents"
+        checked={options.checkZipFileContents ?? false}
+        headingID="config.tasks.verify_check_zip_contents"
+        subHeadingID="config.tasks.verify_check_zip_contents_desc"
+        onChange={(v) => setOptions({ checkZipFileContents: v })}
+      />
+      <BooleanSetting
+        id="verify-dryrun"
+        checked={options.dryRun ?? false}
+        headingID="config.tasks.dry_run"
         onChange={(v) => setOptions({ dryRun: v })}
       />
+      <BooleanSetting
+        id="verify-purge-missing"
+        checked={(!options.dryRun && options.purgeMissing) ?? false}
+        disabled={options.dryRun ?? false}
+        headingID="config.tasks.verify_purge_missing"
+        onChange={(v) => setOptions({ purgeMissing: v })}
+      />
     </>
+  );
+};
+
+interface IPurgeMissingDialog {
+  pathSelection?: boolean;
+  dryRun: boolean;
+  onClose: (paths?: string[]) => void;
+}
+
+const PurgeMissingDialog: React.FC<IPurgeMissingDialog> = ({
+  pathSelection,
+  dryRun,
+  onClose,
+}) => {
+  const intl = useIntl();
+
+  const msgID = dryRun
+    ? "actions.tasks.dry_mode_selected"
+    : "actions.tasks.purge_missing_confirm_message";
+
+  return (
+    <PathSelectDialog
+      pathSelection={pathSelection}
+      headerID="config.tasks.purge_missing"
+      message={<p>{intl.formatMessage({ id: msgID })}</p>}
+      onClose={onClose}
+    />
+  );
+};
+
+interface IPurgeMissingOptions {
+  options: GQL.PurgeMissingInput;
+  setOptions: (s: GQL.PurgeMissingInput) => void;
+}
+
+const PurgeMissingOptions: React.FC<IPurgeMissingOptions> = ({
+  options,
+  setOptions: setOptionsState,
+}) => {
+  function setOptions(input: Partial<GQL.PurgeMissingInput>) {
+    setOptionsState({ ...options, ...input });
+  }
+
+  return (
+    <BooleanSetting
+      id="purge-missing-dryrun"
+      checked={options.dryRun ?? false}
+      headingID="config.tasks.dry_run"
+      onChange={(v) => setOptions({ dryRun: v })}
+    />
+  );
+};
+
+const BackupDialog: React.FC<{
+  onClose: (
+    confirmed?: boolean,
+    download?: boolean,
+    includeBlobs?: boolean
+  ) => void;
+}> = ({ onClose }) => {
+  const intl = useIntl();
+  const { configuration } = useConfigurationContext();
+
+  const includeBlobsDefault =
+    configuration?.general.blobsStorage === GQL.BlobsStorageType.Filesystem;
+  const backupDir =
+    configuration.general.backupDirectoryPath ||
+    `<${intl.formatMessage({
+      id: "config.general.backup_directory_path.heading",
+    })}>`;
+
+  const [download, setDownload] = useState(false);
+  const [includeBlobs, setIncludeBlobs] = useState(includeBlobsDefault);
+
+  let msg: React.ReactNode;
+  if (!includeBlobs) {
+    msg = intl.formatMessage(
+      { id: "config.tasks.backup_database.sqlite" },
+      {
+        filename_format: (
+          <code>[origFilename].sqlite.[schemaVersion].[YYYYMMDD_HHMMSS]</code>
+        ),
+      }
+    );
+  } else {
+    msg = intl.formatMessage(
+      { id: "config.tasks.backup_database.zip" },
+      {
+        filename_format: (
+          <code>
+            [origFilename].sqlite.[schemaVersion].[YYYYMMDD_HHMMSS].zip
+          </code>
+        ),
+      }
+    );
+  }
+
+  const warning =
+    includeBlobs !== includeBlobsDefault ? (
+      <p className="lead">
+        <Icon icon={faExclamationTriangle} className="text-warning" />
+        <FormattedMessage id="config.tasks.backup_database.warning_blobs" />
+      </p>
+    ) : null;
+
+  const acceptID = download
+    ? "config.tasks.backup_database.download"
+    : "actions.backup";
+
+  return (
+    <ModalComponent
+      show
+      icon={faBoxArchive}
+      accept={{
+        text: intl.formatMessage({ id: acceptID }),
+        onClick: () => onClose(true, download, includeBlobs),
+      }}
+      cancel={{
+        onClick: () => onClose(),
+        variant: "secondary",
+      }}
+    >
+      <div className="dialog-container">
+        <Form.Group>
+          <h5>
+            <FormattedMessage id="config.tasks.backup_database.destination" />
+          </h5>
+          <Form.Check
+            type="radio"
+            id="backup-directory"
+            checked={!download}
+            onChange={() => setDownload(false)}
+            label={intl.formatMessage(
+              {
+                id: "config.tasks.backup_database.to_directory",
+              },
+              {
+                directory: <code>{backupDir}</code>,
+              }
+            )}
+          />
+
+          <Form.Check
+            type="radio"
+            id="backup-download"
+            checked={download}
+            onChange={() => setDownload(true)}
+            label={intl.formatMessage({
+              id: "config.tasks.backup_database.download",
+            })}
+          />
+        </Form.Group>
+
+        <SettingSection>
+          <BooleanSetting
+            id="backup-include-blobs"
+            // if includeBlobsDefault is false, then blobs are in the database, so we check the box and disable it
+            checked={includeBlobs || !includeBlobsDefault}
+            headingID="config.tasks.backup_database.include_blobs"
+            onChange={(v) => setIncludeBlobs(v)}
+            // if includeBlobsDefault is false, then blobs are in the database
+            disabled={!includeBlobsDefault}
+          />
+        </SettingSection>
+
+        <p>{msg}</p>
+        {warning}
+      </div>
+    </ModalComponent>
   );
 };
 
@@ -167,14 +386,24 @@ export const DataManagementTasks: React.FC<IDataManagementTasks> = ({
   const [dialogOpen, setDialogOpenState] = useState({
     importAlert: false,
     import: false,
-    clean: false,
-    cleanAlert: false,
+    backup: false,
+    verify: false,
+    verifyAlert: false,
+    purgeMissing: false,
+    purgeMissingAlert: false,
     cleanGenerated: false,
   });
 
-  const [cleanOptions, setCleanOptions] = useState<GQL.CleanMetadataInput>({
+  const [verifyOptions, setVerifyOptions] = useState<GQL.VerifyPathsInput>({
     dryRun: false,
+    checkZipFileContents: false,
+    purgeMissing: false,
   });
+
+  const [purgeMissingOptions, setPurgeMissingOptions] =
+    useState<GQL.PurgeMissingInput>({
+      dryRun: false,
+    });
 
   const [migrateBlobsOptions, setMigrateBlobsOptions] =
     useState<GQL.MigrateBlobsInput>({
@@ -186,6 +415,37 @@ export const DataManagementTasks: React.FC<IDataManagementTasks> = ({
       deleteFiles: false,
       overwriteExisting: false,
     });
+
+  const { ui, saveUI, loading } = useSettings();
+
+  const { taskDefaults } = ui;
+
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+
+    if (taskDefaults?.verify) {
+      setVerifyOptions(taskDefaults.verify);
+    }
+    if (taskDefaults?.purgeMissing) {
+      setPurgeMissingOptions(taskDefaults.purgeMissing);
+    }
+  }, [taskDefaults, loading]);
+
+  function configureDefaults(partial: Record<string, object>) {
+    saveUI({ taskDefaults: { ...partial } });
+  }
+
+  function onSetVerifyOptions(s: GQL.VerifyPathsInput) {
+    configureDefaults({ verify: s });
+    setVerifyOptions(s);
+  }
+
+  function onSetPurgeMissingOptions(s: GQL.PurgeMissingInput) {
+    configureDefaults({ purgeMissing: s });
+    setPurgeMissingOptions(s);
+  }
 
   type DialogOpenState = typeof dialogOpen;
 
@@ -235,24 +495,66 @@ export const DataManagementTasks: React.FC<IDataManagementTasks> = ({
     return <ImportDialog onClose={() => setDialogOpen({ import: false })} />;
   }
 
-  async function onClean(paths?: string[]) {
+  async function onVerify(paths?: string[]) {
     try {
-      await mutateMetadataClean({
-        ...cleanOptions,
+      await mutateVerifyPaths({
+        ...verifyOptions,
         paths,
       });
 
       Toast.success(
         intl.formatMessage(
           { id: "config.tasks.added_job_to_queue" },
-          { operation_name: intl.formatMessage({ id: "actions.clean" }) }
+          { operation_name: intl.formatMessage({ id: "actions.verify_files" }) }
         )
       );
     } catch (e) {
       Toast.error(e);
     } finally {
-      setDialogOpen({ clean: false });
+      setDialogOpen({ verify: false });
     }
+  }
+
+  function onVerifyClicked() {
+    if (verifyOptions.dryRun || !verifyOptions.purgeMissing) {
+      onVerify();
+      return;
+    }
+
+    setDialogOpen({ verifyAlert: true });
+  }
+
+  async function onPurgeMissing(paths?: string[]) {
+    try {
+      await mutatePurgeMissing({
+        ...purgeMissingOptions,
+        paths,
+      });
+
+      Toast.success(
+        intl.formatMessage(
+          { id: "config.tasks.added_job_to_queue" },
+          {
+            operation_name: intl.formatMessage({
+              id: "config.tasks.purge_missing",
+            }),
+          }
+        )
+      );
+    } catch (e) {
+      Toast.error(e);
+    } finally {
+      setDialogOpen({ purgeMissing: false });
+    }
+  }
+
+  function onPurgeMissingClicked() {
+    if (purgeMissingOptions.dryRun) {
+      onPurgeMissing();
+      return;
+    }
+
+    setDialogOpen({ purgeMissingAlert: true });
   }
 
   async function onCleanGenerated(options: GQL.CleanGeneratedInput) {
@@ -344,15 +646,16 @@ export const DataManagementTasks: React.FC<IDataManagementTasks> = ({
     }
   }
 
-  async function onBackup(download?: boolean) {
+  async function onBackup(download?: boolean, includeBlobs?: boolean) {
     try {
       setIsBackupRunning(true);
       const ret = await mutateBackupDatabase({
         download,
+        includeBlobs,
       });
 
       // download the result
-      if (download && ret.data && ret.data.backupDatabase) {
+      if (download && ret.data?.backupDatabase) {
         const link = ret.data.backupDatabase;
         downloadFile(link);
       }
@@ -389,7 +692,7 @@ export const DataManagementTasks: React.FC<IDataManagementTasks> = ({
       });
 
       // download the result
-      if (download && ret.data && ret.data.anonymiseDatabase) {
+      if (download && ret.data?.anonymiseDatabase) {
         const link = ret.data.anonymiseDatabase;
         downloadFile(link);
       }
@@ -404,30 +707,51 @@ export const DataManagementTasks: React.FC<IDataManagementTasks> = ({
     <Form.Group>
       {renderImportAlert()}
       {renderImportDialog()}
-      {dialogOpen.cleanAlert || dialogOpen.clean ? (
-        <CleanDialog
-          dryRun={cleanOptions.dryRun}
-          pathSelection={dialogOpen.clean}
+      {dialogOpen.verifyAlert || dialogOpen.verify ? (
+        <VerifyDialog
+          dryRun={verifyOptions.dryRun ?? false}
+          purgeMissing={verifyOptions.purgeMissing ?? false}
+          pathSelection={dialogOpen.verify}
           onClose={(p) => {
             // undefined means cancelled
             if (p !== undefined) {
-              if (dialogOpen.cleanAlert) {
+              if (dialogOpen.verifyAlert) {
                 // don't provide paths
-                onClean();
+                onVerify();
               } else {
-                onClean(p);
+                onVerify(p);
               }
             }
 
             setDialogOpen({
-              clean: false,
-              cleanAlert: false,
+              verify: false,
+              verifyAlert: false,
             });
           }}
         />
-      ) : (
-        dialogOpen.clean
-      )}
+      ) : null}
+      {dialogOpen.purgeMissingAlert || dialogOpen.purgeMissing ? (
+        <PurgeMissingDialog
+          dryRun={purgeMissingOptions.dryRun ?? false}
+          pathSelection={dialogOpen.purgeMissing}
+          onClose={(p) => {
+            // undefined means cancelled
+            if (p !== undefined) {
+              if (dialogOpen.purgeMissingAlert) {
+                // don't provide paths
+                onPurgeMissing();
+              } else {
+                onPurgeMissing(p);
+              }
+            }
+
+            setDialogOpen({
+              purgeMissing: false,
+              purgeMissingAlert: false,
+            });
+          }}
+        />
+      ) : null}
       {dialogOpen.cleanGenerated && (
         <CleanGeneratedDialog
           onClose={(options) => {
@@ -439,38 +763,82 @@ export const DataManagementTasks: React.FC<IDataManagementTasks> = ({
           }}
         />
       )}
+      {dialogOpen.backup && (
+        <BackupDialog
+          onClose={(confirmed, download, includeBlobs) => {
+            if (confirmed) {
+              onBackup(download, includeBlobs);
+            }
+
+            setDialogOpen({ backup: false });
+          }}
+        />
+      )}
 
       <SettingSection headingID="config.tasks.maintenance">
         <div className="setting-group">
           <Setting
             heading={
               <>
-                <FormattedMessage id="actions.clean" />
+                <FormattedMessage id="actions.verify_files" />
                 <ManualLink tab="Tasks">
                   <Icon icon={faQuestionCircle} />
                 </ManualLink>
               </>
             }
-            subHeadingID="config.tasks.cleanup_desc"
+            subHeadingID="config.tasks.verify_files_desc"
           >
             <Button
               variant="danger"
               type="submit"
-              onClick={() => setDialogOpen({ cleanAlert: true })}
+              onClick={() => onVerifyClicked()}
             >
-              <FormattedMessage id="actions.clean" />…
+              <FormattedMessage id="actions.verify_files" />
             </Button>
             <Button
               variant="danger"
               type="submit"
-              onClick={() => setDialogOpen({ clean: true })}
+              onClick={() => setDialogOpen({ verify: true })}
             >
-              <FormattedMessage id="actions.selective_clean" />…
+              <FormattedMessage id="actions.selective_verify" />…
             </Button>
           </Setting>
-          <CleanOptions
-            options={cleanOptions}
-            setOptions={(o) => setCleanOptions(o)}
+          <VerifyOptions
+            options={verifyOptions}
+            setOptions={(o) => onSetVerifyOptions(o)}
+          />
+        </div>
+
+        <div className="setting-group">
+          <Setting
+            heading={
+              <>
+                <FormattedMessage id="config.tasks.purge_missing" />
+                <ManualLink tab="Tasks">
+                  <Icon icon={faQuestionCircle} />
+                </ManualLink>
+              </>
+            }
+            subHeadingID="config.tasks.purge_missing_desc"
+          >
+            <Button
+              variant="danger"
+              type="submit"
+              onClick={() => onPurgeMissingClicked()}
+            >
+              <FormattedMessage id="config.tasks.purge_missing" />
+            </Button>
+            <Button
+              variant="danger"
+              type="submit"
+              onClick={() => setDialogOpen({ purgeMissing: true })}
+            >
+              <FormattedMessage id="config.tasks.selective_purge_missing" />…
+            </Button>
+          </Setting>
+          <PurgeMissingOptions
+            options={purgeMissingOptions}
+            setOptions={(o) => onSetPurgeMissingOptions(o)}
           />
         </div>
 
@@ -555,39 +923,25 @@ export const DataManagementTasks: React.FC<IDataManagementTasks> = ({
 
       <SettingSection headingID="actions.backup">
         <Setting
-          headingID="actions.backup"
-          subHeading={intl.formatMessage(
-            { id: "config.tasks.backup_database" },
-            {
-              filename_format: (
-                <code>
-                  [origFilename].sqlite.[schemaVersion].[YYYYMMDD_HHMMSS]
-                </code>
-              ),
-            }
-          )}
+          heading={
+            <>
+              <FormattedMessage id="actions.backup" />
+              <ManualLink tab="Tasks">
+                <Icon icon={faQuestionCircle} />
+              </ManualLink>
+            </>
+          }
+          subHeading={intl.formatMessage({
+            id: "config.tasks.backup_database.description",
+          })}
         >
           <Button
             id="backup"
             variant="secondary"
             type="submit"
-            onClick={() => onBackup()}
+            onClick={() => setDialogOpen({ backup: true })}
           >
-            <FormattedMessage id="actions.backup" />
-          </Button>
-        </Setting>
-
-        <Setting
-          headingID="actions.download_backup"
-          subHeadingID="config.tasks.backup_and_download"
-        >
-          <Button
-            id="backupDownload"
-            variant="secondary"
-            type="submit"
-            onClick={() => onBackup(true)}
-          >
-            <FormattedMessage id="actions.download_backup" />
+            <FormattedMessage id="actions.backup" />…
           </Button>
         </Setting>
       </SettingSection>

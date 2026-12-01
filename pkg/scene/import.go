@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stashapp/stash/pkg/logger"
 	"github.com/stashapp/stash/pkg/models"
 	"github.com/stashapp/stash/pkg/models/json"
 	"github.com/stashapp/stash/pkg/models/jsonschema"
@@ -18,6 +19,7 @@ type ImporterReaderWriter interface {
 	models.SceneCreatorUpdater
 	models.ViewHistoryWriter
 	models.OHistoryWriter
+	models.CustomFieldsWriter
 	FindByFileID(ctx context.Context, fileID models.FileID) ([]*models.Scene, error)
 }
 
@@ -35,6 +37,7 @@ type Importer struct {
 
 	ID             int
 	scene          models.Scene
+	customFields   map[string]interface{}
 	coverImageData []byte
 	viewHistory    []time.Time
 	oHistory       []time.Time
@@ -75,10 +78,30 @@ func (i *Importer) PreImport(ctx context.Context) error {
 		}
 	}
 
+	i.customFields = i.Input.CustomFields
+
 	i.populateViewHistory()
 	i.populateOHistory()
 
 	return nil
+}
+
+// parseImportedDate parses a date from an imported scene JSON file. An
+// unparseable date is logged and skipped rather than failing the import of the
+// whole scene, since the rest of the object is still usable. fieldName and
+// sceneTitle are used for logging only.
+func parseImportedDate(value string, fieldName string, sceneTitle string) *models.Date {
+	if value == "" {
+		return nil
+	}
+
+	d, err := models.ParseDate(value)
+	if err != nil {
+		logger.Warnf("Skipping unparseable %s %q for scene %q: %v", fieldName, value, sceneTitle, err)
+		return nil
+	}
+
+	return &d
 }
 
 func (i *Importer) sceneJSONToScene(sceneJSON jsonschema.Scene) models.Scene {
@@ -100,12 +123,9 @@ func (i *Importer) sceneJSONToScene(sceneJSON jsonschema.Scene) models.Scene {
 		newScene.URLs = models.NewRelatedStrings([]string{sceneJSON.URL})
 	}
 
-	if sceneJSON.Date != "" {
-		d, err := models.ParseDate(sceneJSON.Date)
-		if err == nil {
-			newScene.Date = &d
-		}
-	}
+	newScene.Date = parseImportedDate(sceneJSON.Date, "date", sceneJSON.Title)
+	newScene.ProductionDate = parseImportedDate(sceneJSON.ProductionDate, "production date", sceneJSON.Title)
+
 	if sceneJSON.Rating != 0 {
 		newScene.Rating = &sceneJSON.Rating
 	}
@@ -164,7 +184,7 @@ func (i *Importer) populateFiles(ctx context.Context) error {
 
 	for _, ref := range i.Input.Files {
 		path := ref
-		f, err := i.FileFinder.FindByPath(ctx, path)
+		f, err := i.FileFinder.FindByPath(ctx, path, true)
 		if err != nil {
 			return fmt.Errorf("error finding file: %w", err)
 		}
@@ -213,7 +233,7 @@ func (i *Importer) populateStudio(ctx context.Context) error {
 }
 
 func (i *Importer) createStudio(ctx context.Context, name string) (int, error) {
-	newStudio := models.NewStudio()
+	newStudio := models.NewCreateStudioInput()
 	newStudio.Name = name
 
 	err := i.StudioWriter.Create(ctx, &newStudio)
@@ -449,6 +469,14 @@ func (i *Importer) PostImport(ctx context.Context, id int) error {
 		return err
 	}
 
+	if len(i.customFields) > 0 {
+		if err := i.ReaderWriter.SetCustomFields(ctx, id, models.CustomFieldsInput{
+			Full: i.customFields,
+		}); err != nil {
+			return fmt.Errorf("error setting scene custom fields: %v", err)
+		}
+	}
+
 	return nil
 }
 
@@ -549,7 +577,9 @@ func createTags(ctx context.Context, tagWriter models.TagCreator, names []string
 		newTag := models.NewTag()
 		newTag.Name = name
 
-		err := tagWriter.Create(ctx, &newTag)
+		err := tagWriter.Create(ctx, &models.CreateTagInput{
+			Tag: &newTag,
+		})
 		if err != nil {
 			return nil, err
 		}

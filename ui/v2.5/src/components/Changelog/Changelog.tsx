@@ -34,8 +34,12 @@ import V0260 from "src/docs/en/Changelog/v0260.md";
 import V0270 from "src/docs/en/Changelog/v0270.md";
 import V0280 from "src/docs/en/Changelog/v0280.md";
 import V0290 from "src/docs/en/Changelog/v0290.md";
+import V0300 from "src/docs/en/Changelog/v0300.md";
+import V0310 from "src/docs/en/Changelog/v0310.md";
+import V0320 from "src/docs/en/Changelog/v0320.md";
 
-import V020ReleaseNotes from "src/docs/en/ReleaseNotes/v0290.md";
+import V0290ReleaseNotes from "src/docs/en/ReleaseNotes/v0290.md";
+
 import { MarkdownPage } from "../Shared/MarkdownPage";
 import { FormattedMessage } from "react-intl";
 
@@ -45,12 +49,12 @@ const Changelog: React.FC = () => {
   const stashVersion = import.meta.env.VITE_APP_STASH_VERSION;
   const buildTime = import.meta.env.VITE_APP_DATE;
 
-  let buildDate;
+  let buildDate: string | undefined;
   if (buildTime) {
     buildDate = buildTime.substring(0, buildTime.indexOf(" "));
   }
 
-  if (loading) return <></>;
+  if (loading) return null;
 
   const openState = data?.versions ?? {};
 
@@ -73,9 +77,9 @@ const Changelog: React.FC = () => {
   // after new release:
   // add entry to releases, using the current* fields
   // then update the current fields.
-  const currentVersion = stashVersion || "v0.29.0";
+  const currentVersion = stashVersion || "v0.32.0";
   const currentDate = buildDate;
-  const currentPage = V0290;
+  const currentPage = V0320;
 
   const releases: IStashRelease[] = [
     {
@@ -83,7 +87,23 @@ const Changelog: React.FC = () => {
       date: currentDate,
       page: currentPage,
       defaultOpen: true,
-      releaseNotes: V020ReleaseNotes,
+    },
+    {
+      version: "v0.31.1",
+      date: "2026-04-13",
+      page: V0310,
+    },
+    {
+      version: "v0.30.1",
+      date: "2025-12-18",
+      page: V0300,
+      releaseNotes: V0290ReleaseNotes,
+    },
+    {
+      version: "v0.29.3",
+      date: "2025-11-06",
+      page: V0290,
+      releaseNotes: V0290ReleaseNotes,
     },
     {
       version: "v0.28.1",
@@ -249,7 +269,9 @@ const Changelog: React.FC = () => {
 
   return (
     <div className="changelog">
-      <h1 className="mb-4">Changelog:</h1>
+      <h1 className="mb-4">
+        <FormattedMessage id="config.changelog.header" />
+      </h1>
       {releases.map((r) => (
         <Version
           key={r.version}

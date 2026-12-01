@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -10,15 +12,16 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"sync"
 	// "github.com/sasha-s/go-deadlock" // if you have deadlock issues
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/knadh/koanf"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/file"
+	"github.com/knadh/koanf/v2"
 
 	"github.com/stashapp/stash/internal/identify"
 	"github.com/stashapp/stash/pkg/fsutil"
@@ -42,6 +45,14 @@ const (
 	Username            = "username"
 	Password            = "password"
 	MaxSessionAge       = "max_session_age"
+
+	SignedURLExpiry        = "signed_url_expiry"
+	signedURLExpiryDefault = 60 * 60 * 4 // 4 hours in seconds
+
+	PublicWhitelist = "public_whitelist"
+
+	// SFWContentMode mode config key
+	SFWContentMode = "sfw_content_mode"
 
 	FFMpegPath  = "ffmpeg_path"
 	FFProbePath = "ffprobe_path"
@@ -80,6 +91,21 @@ const (
 	ParallelTasks        = "parallel_tasks"
 	parallelTasksDefault = 1
 
+	UseCustomSpriteInterval        = "use_custom_sprite_interval"
+	UseCustomSpriteIntervalDefault = false
+
+	SpriteInterval        = "sprite_interval"
+	SpriteIntervalDefault = 30
+
+	MinimumSprites        = "minimum_sprites"
+	MinimumSpritesDefault = 10
+
+	MaximumSprites        = "maximum_sprites"
+	MaximumSpritesDefault = 500
+
+	SpriteScreenshotSize        = "sprite_screenshot_width"
+	spriteScreenshotSizeDefault = 160
+
 	PreviewPreset                 = "preview_preset"
 	TranscodeHardwareAcceleration = "ffmpeg.hardware_acceleration"
 
@@ -101,6 +127,12 @@ const (
 	PreviewExcludeEnd        = "preview_exclude_end"
 	previewExcludeEndDefault = "0"
 
+	MaxMarkerPreviewDuration        = "max_marker_preview_duration"
+	maxMarkerPreviewDurationDefault = 0
+
+	DefaultMarkerPreviewDuration        = "default_marker_preview_duration"
+	defaultMarkerPreviewDurationDefault = 20
+
 	WriteImageThumbnails        = "write_image_thumbnails"
 	writeImageThumbnailsDefault = true
 
@@ -121,6 +153,12 @@ const (
 	// urls or IPs that should not use the proxy
 	NoProxy        = "no_proxy"
 	noProxyDefault = "localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12"
+
+	// proxy patterns for which X-Forwarded-For will be trusted
+	// may be IP addresses or CIDR notation for subnets
+	// eg: 192.168.1.0/24 will match any IP address within 192.168.1.0 subnet.
+	// Loaded at startup - requires restart to update
+	TrustedProxies = "trusted_proxies"
 
 	// key used to sign JWT tokens
 	JWTSignKey = "jwt_secret_key"
@@ -191,6 +229,7 @@ const (
 	CSSEnabled                          = "cssenabled"
 	JavascriptEnabled                   = "javascriptenabled"
 	CustomLocalesEnabled                = "customlocalesenabled"
+	DisableCustomizations               = "disable_customizations"
 
 	ShowScrubber        = "show_scrubber"
 	showScrubberDefault = true
@@ -206,6 +245,7 @@ const (
 	ImageLightboxResetZoomOnNav             = "image_lightbox.reset_zoom_on_nav"
 	ImageLightboxScrollModeKey              = "image_lightbox.scroll_mode"
 	ImageLightboxScrollAttemptsBeforeChange = "image_lightbox.scroll_attempts_before_change"
+	ImageLightboxDisableAnimation           = "image_lightbox.disable_animation"
 
 	UI = "ui"
 
@@ -215,6 +255,7 @@ const (
 	DisableDropdownCreateStudio    = "disable_dropdown_create.studio"
 	DisableDropdownCreateTag       = "disable_dropdown_create.tag"
 	DisableDropdownCreateMovie     = "disable_dropdown_create.movie"
+	DisableDropdownCreateGallery   = "disable_dropdown_create.gallery"
 
 	HandyKey                       = "handy_key"
 	FunscriptOffset                = "funscript_offset"
@@ -226,12 +267,6 @@ const (
 
 	ThemeColor        = "theme_color"
 	DefaultThemeColor = "#202b33"
-
-	// Security
-	dangerousAllowPublicWithoutAuth                   = "dangerous_allow_public_without_auth"
-	dangerousAllowPublicWithoutAuthDefault            = "false"
-	SecurityTripwireAccessedFromPublicInternet        = "security_tripwire_accessed_from_public_internet"
-	securityTripwireAccessedFromPublicInternetDefault = ""
 
 	sslCertPath = "ssl_cert_path"
 	sslKeyPath  = "ssl_key_path"
@@ -249,13 +284,15 @@ const (
 	DLNAPortDefault = 1338
 
 	// Logging options
-	LogFile          = "logfile"
-	LogOut           = "logout"
-	defaultLogOut    = true
-	LogLevel         = "loglevel"
-	defaultLogLevel  = "Info"
-	LogAccess        = "logaccess"
-	defaultLogAccess = true
+	LogFile               = "logfile"
+	LogOut                = "logout"
+	defaultLogOut         = true
+	LogLevel              = "loglevel"
+	defaultLogLevel       = "Info"
+	LogAccess             = "logaccess"
+	defaultLogAccess      = true
+	LogFileMaxSize        = "logfile_max_size"
+	defaultLogFileMaxSize = 0 // megabytes, default disabled
 
 	// Default settings
 	DefaultScanSettings     = "defaults.scan_task"
@@ -266,6 +303,9 @@ const (
 	DeleteFileDefault             = "defaults.delete_file"
 	DeleteGeneratedDefault        = "defaults.delete_generated"
 	deleteGeneratedDefaultDefault = true
+
+	// Trash/Recycle Bin options
+	DeleteTrashPath = "delete_trash_path"
 
 	// Desktop Integration Options
 	NoBrowser                           = "nobrowser"
@@ -285,7 +325,7 @@ const (
 // slice default values
 var (
 	defaultVideoExtensions   = []string{"m4v", "mp4", "mov", "wmv", "avi", "mpg", "mpeg", "rmvb", "rm", "flv", "asf", "mkv", "webm", "f4v"}
-	defaultImageExtensions   = []string{"png", "jpg", "jpeg", "gif", "webp", "jxl"}
+	defaultImageExtensions   = []string{"png", "jpg", "jpeg", "gif", "webp", "avif", "jxl"}
 	defaultGalleryExtensions = []string{"zip", "cbz"}
 	defaultMenuItems         = []string{"scenes", "images", "groups", "markers", "galleries", "performers", "studios", "tags"}
 )
@@ -323,6 +363,9 @@ type Config struct {
 	keyFile  string
 	sync.RWMutex
 	// deadlock.RWMutex // for deadlock testing/issues
+
+	// cached values for high-frequency calls
+	publicIPWhitelist ipWhitelist
 }
 
 var instance *Config
@@ -351,6 +394,36 @@ func (i *Config) SetConfigFile(fn string) {
 	i.Lock()
 	defer i.Unlock()
 	i.filePath = fn
+}
+
+type ipWhitelist struct {
+	nets  []net.IPNet
+	addrs []net.IP
+}
+
+func (i *Config) initialisePublicWhitelist() error {
+	// ensure ip whitelist entries are valid
+	for _, ip := range i.getStringSlice(PublicWhitelist) {
+		if ip == "*" {
+			return errors.New("cannot use wildcard '*' in public whitelist for security reasons")
+		}
+		_, ipNet, err := net.ParseCIDR(ip)
+		if err == nil {
+			i.publicIPWhitelist.nets = append(i.publicIPWhitelist.nets, *ipNet)
+		} else if addr := net.ParseIP(ip); addr != nil {
+			i.publicIPWhitelist.addrs = append(i.publicIPWhitelist.addrs, addr)
+		} else {
+			return fmt.Errorf("invalid entry in public whitelist: %s", ip)
+		}
+	}
+
+	return nil
+}
+
+// GetPublicWhitelist returns the list of IPs and subnets that are allowed external access to Stash when public access is disabled.
+func (i *Config) GetPublicWhitelist() (nets []net.IPNet, addrs []net.IP) {
+	// don't bother protecting this as it's not writable at runtime
+	return i.publicIPWhitelist.nets, i.publicIPWhitelist.addrs
 }
 
 func (i *Config) InitTLS() {
@@ -434,7 +507,7 @@ func (i *Config) set(key string, value interface{}) {
 
 	// test for nil interface as well
 	refVal := reflect.ValueOf(value)
-	if refVal.Kind() == reflect.Ptr && refVal.IsNil() {
+	if refVal.Kind() == reflect.Pointer && refVal.IsNil() {
 		return
 	}
 
@@ -454,13 +527,20 @@ func (i *Config) setDefault(key string, value interface{}) {
 	}
 }
 
-func (i *Config) SetPassword(value string) {
+func (i *Config) SetPassword(value string) error {
 	// if blank, don't bother hashing; we want it to be blank
 	if value == "" {
 		i.SetString(Password, "")
-	} else {
-		i.SetString(Password, hashPassword(value))
+		return nil
 	}
+
+	hash, err := hashPassword(value)
+	if err != nil {
+		return err
+	}
+
+	i.SetString(Password, hash)
+	return nil
 }
 
 func (i *Config) Write() error {
@@ -628,7 +708,13 @@ func (i *Config) getStringMapString(key string) map[string]string {
 	return ret
 }
 
-// GetStathPaths returns the configured stash library paths.
+// GetSFW returns true if SFW mode is enabled.
+// Default performer images are changed to more agnostic images when enabled.
+func (i *Config) GetSFWContentMode() bool {
+	return i.getBool(SFWContentMode)
+}
+
+// GetStashPaths returns the configured stash library paths.
 // Works opposite to the usual case - it will return the override
 // value only if the main value is not set.
 func (i *Config) GetStashPaths() StashConfigs {
@@ -676,7 +762,16 @@ func (i *Config) GetExtraBlobsPaths() []string {
 }
 
 func (i *Config) GetBlobsStorage() BlobsStorageType {
-	ret := BlobsStorageType(i.getString(BlobsStorage))
+	i.RLock()
+	defer i.RUnlock()
+
+	return i.getBlobsStorage()
+}
+
+// getBlobsStorage is GetBlobsStorage without locking, for use by methods that
+// already hold the lock. Assumes read lock held.
+func (i *Config) getBlobsStorage() BlobsStorageType {
+	ret := BlobsStorageType(i.forKey(BlobsStorage).String(BlobsStorage))
 
 	if !ret.IsValid() {
 		// default to database storage
@@ -956,6 +1051,50 @@ func (i *Config) GetParallelTasksWithAutoDetection() int {
 	return parallelTasks
 }
 
+// GetUseCustomSpriteInterval returns true if the sprite minimum, maximum, and interval settings
+// should be used instead of the default
+func (i *Config) GetUseCustomSpriteInterval() bool {
+	value := i.getBool(UseCustomSpriteInterval)
+	return value
+}
+
+// GetSpriteInterval returns the time (in seconds) to be between each scrubber sprite
+// A value of 0 indicates that the sprite interval should be automatically determined
+// based on the minimum sprite setting.
+func (i *Config) GetSpriteInterval() float64 {
+	value := i.getFloat64(SpriteInterval)
+	return value
+}
+
+// GetMinimumSprites returns the minimum number of sprites that have to be generated
+// A value of 0 will be overridden with the default of 10.
+func (i *Config) GetMinimumSprites() int {
+	value := i.getInt(MinimumSprites)
+	if value <= 0 {
+		return MinimumSpritesDefault
+	}
+	return value
+}
+
+// GetMaximumSprites returns the maximum number of sprites that can be generated
+// A value of 0 indicates no maximum.
+func (i *Config) GetMaximumSprites() int {
+	value := i.getInt(MaximumSprites)
+	return value
+}
+
+// GetSpriteScreenshotSize returns the required size of the screenshots to be taken
+// during sprite generation in pixels. This will be the width for landscape scenes
+// and the height for portrait scenes, with the other dimension being scaled to maintain
+// the aspect ratio. If the value is less than or equal to 0, the default will be used.
+func (i *Config) GetSpriteScreenshotSize() int {
+	value := i.getInt(SpriteScreenshotSize)
+	if value <= 0 {
+		return spriteScreenshotSizeDefault
+	}
+	return value
+}
+
 func (i *Config) GetPreviewAudio() bool {
 	return i.getBool(PreviewAudio)
 }
@@ -999,6 +1138,21 @@ func (i *Config) GetPreviewPreset() models.PreviewPreset {
 
 func (i *Config) GetTranscodeHardwareAcceleration() bool {
 	return i.getBool(TranscodeHardwareAcceleration)
+}
+
+// GetMaxMarkerPreviewDuration returns the ceiling in seconds applied to
+// generated marker preview videos when the marker has an explicit end time.
+// Any value <= 0 disables the ceiling, honoring the marker's end time verbatim.
+func (i *Config) GetMaxMarkerPreviewDuration() int {
+	return i.getInt(MaxMarkerPreviewDuration)
+}
+
+// GetDefaultMarkerPreviewDuration returns the duration in seconds used for
+// marker preview videos when the marker has no usable explicit end time
+// (nil end, or end <= start). Must be a positive value; the configure
+// mutation rejects non-positive input.
+func (i *Config) GetDefaultMarkerPreviewDuration() int {
+	return i.getInt(DefaultMarkerPreviewDuration)
 }
 
 func (i *Config) GetMaxTranscodeSize() models.StreamingResolutionEnum {
@@ -1080,10 +1234,29 @@ func (i *Config) HasCredentials() bool {
 	return username != "" && pwHash != ""
 }
 
-func hashPassword(password string) string {
-	hash, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+// bcrypt rejects passwords longer than 72 bytes
+const maxPasswordBytes = 72
 
-	return string(hash)
+// ValidatePasswordLength returns an error if password exceeds bcrypt's byte limit.
+func ValidatePasswordLength(password string) error {
+	if len(password) > maxPasswordBytes {
+		return fmt.Errorf("password exceeds the %d-byte limit", maxPasswordBytes)
+	}
+
+	return nil
+}
+
+func hashPassword(password string) (string, error) {
+	if err := ValidatePasswordLength(password); err != nil {
+		return "", err
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	if err != nil {
+		return "", fmt.Errorf("error hashing password: %w", err)
+	}
+
+	return string(hash), nil
 }
 
 func (i *Config) ValidateCredentials(username string, password string) bool {
@@ -1146,6 +1319,21 @@ func (i *Config) GetMaxSessionAge() int {
 	v := i.forKey(MaxSessionAge)
 	if v.Exists(MaxSessionAge) {
 		ret = v.Int(MaxSessionAge)
+	}
+
+	return ret
+}
+
+// GetSignedURLExpiry gets the expiry time for signed URLs, in seconds.
+// Defaults to 4 hours to accommodate long video playback sessions.
+func (i *Config) GetSignedURLExpiry() time.Duration {
+	i.RLock()
+	defer i.RUnlock()
+
+	ret := signedURLExpiryDefault * time.Second
+	v := i.forKey(SignedURLExpiry)
+	if v.Exists(SignedURLExpiry) {
+		ret = time.Duration(v.Int(SignedURLExpiry)) * time.Second
 	}
 
 	return ret
@@ -1280,6 +1468,10 @@ func (i *Config) GetImageLightboxOptions() ConfigImageLightboxResult {
 	if v := i.with(ImageLightboxScrollAttemptsBeforeChange); v != nil {
 		ret.ScrollAttemptsBeforeChange = v.Int(ImageLightboxScrollAttemptsBeforeChange)
 	}
+	if v := i.with(ImageLightboxDisableAnimation); v != nil {
+		value := v.Bool(ImageLightboxDisableAnimation)
+		ret.DisableAnimation = &value
+	}
 
 	return ret
 }
@@ -1290,6 +1482,7 @@ func (i *Config) GetDisableDropdownCreate() *ConfigDisableDropdownCreate {
 		Studio:    i.getBool(DisableDropdownCreateStudio),
 		Tag:       i.getBool(DisableDropdownCreateTag),
 		Movie:     i.getBool(DisableDropdownCreateMovie),
+		Gallery:   i.getBool(DisableDropdownCreateGallery),
 	}
 }
 
@@ -1298,6 +1491,26 @@ func (i *Config) GetUIConfiguration() map[string]interface{} {
 	defer i.RUnlock()
 
 	return i.forKey(UI).Cut(UI).Raw()
+}
+
+// GetMinimumPlayPercent returns the minimum percentage of a video that must be
+// watched before incrementing the play count. Returns 0 if not configured.
+func (i *Config) GetMinimumPlayPercent() int {
+	uiConfig := i.GetUIConfiguration()
+	if uiConfig == nil {
+		return 0
+	}
+	if val, ok := uiConfig["minimumPlayPercent"]; ok {
+		switch v := val.(type) {
+		case int:
+			return v
+		case float64:
+			return int(v)
+		case int64:
+			return int(v)
+		}
+	}
+	return 0
 }
 
 func (i *Config) SetUIConfiguration(v map[string]interface{}) {
@@ -1436,6 +1649,13 @@ func (i *Config) GetCustomLocalesEnabled() bool {
 	return i.getBool(CustomLocalesEnabled)
 }
 
+// GetDisableCustomizations returns true if all customizations (plugins, custom CSS,
+// custom JavaScript, and custom locales) should be disabled. This is useful for
+// troubleshooting issues without permanently disabling individual customizations.
+func (i *Config) GetDisableCustomizations() bool {
+	return i.getBool(DisableCustomizations)
+}
+
 func (i *Config) GetHandyKey() string {
 	return i.getString(HandyKey)
 }
@@ -1454,6 +1674,14 @@ func (i *Config) GetDeleteFileDefault() bool {
 
 func (i *Config) GetDeleteGeneratedDefault() bool {
 	return i.getBoolDefault(DeleteGeneratedDefault, deleteGeneratedDefaultDefault)
+}
+
+func (i *Config) GetDeleteTrashPath() string {
+	return i.getString(DeleteTrashPath)
+}
+
+func (i *Config) SetDeleteTrashPath(value string) {
+	i.SetString(DeleteTrashPath, value)
 }
 
 // GetDefaultIdentifySettings returns the default Identify task settings.
@@ -1533,19 +1761,6 @@ func (i *Config) GetDefaultGenerateSettings() *models.GenerateMetadataOptions {
 	return nil
 }
 
-// GetDangerousAllowPublicWithoutAuth determines if the security feature is enabled.
-// See https://discourse.stashapp.cc/t/-/1658
-func (i *Config) GetDangerousAllowPublicWithoutAuth() bool {
-	return i.getBool(dangerousAllowPublicWithoutAuth)
-}
-
-// GetSecurityTripwireAccessedFromPublicInternet returns a public IP address if stash
-// has been accessed from the public internet, with no auth enabled, and
-// DangerousAllowPublicWithoutAuth disabled. Returns an empty string otherwise.
-func (i *Config) GetSecurityTripwireAccessedFromPublicInternet() string {
-	return i.getString(SecurityTripwireAccessedFromPublicInternet)
-}
-
 // GetDLNAServerName returns the visible name of the DLNA server. If empty,
 // "stash" will be used.
 func (i *Config) GetDLNAServerName() string {
@@ -1582,6 +1797,22 @@ func (i *Config) GetDLNAPort() int {
 // GetDLNAPortAsString returns the port to run the DLNA server on as a string.
 func (i *Config) GetDLNAPortAsString() string {
 	return ":" + strconv.Itoa(i.GetDLNAPort())
+}
+
+// GetDLNAActivityTrackingEnabled returns true if DLNA activity tracking is enabled.
+// This uses the same "trackActivity" UI setting that controls frontend play history tracking.
+// When enabled, scenes played via DLNA will have their play count and duration tracked.
+func (i *Config) GetDLNAActivityTrackingEnabled() bool {
+	uiConfig := i.GetUIConfiguration()
+	if uiConfig == nil {
+		return true // Default to enabled
+	}
+	if val, ok := uiConfig["trackActivity"]; ok {
+		if v, ok := val.(bool); ok {
+			return v
+		}
+	}
+	return true // Default to enabled
 }
 
 // GetVideoSortOrder returns the sort order to display videos. If
@@ -1625,6 +1856,16 @@ func (i *Config) GetLogAccess() bool {
 	return i.getBoolDefault(LogAccess, defaultLogAccess)
 }
 
+// GetLogFileMaxSize returns the maximum size of the log file in megabytes for lumberjack to rotate
+func (i *Config) GetLogFileMaxSize() int {
+	value := i.getInt(LogFileMaxSize)
+	if value < 0 {
+		value = defaultLogFileMaxSize
+	}
+
+	return value
+}
+
 // Max allowed graphql upload size in megabytes
 func (i *Config) GetMaxUploadSize() int64 {
 	i.RLock()
@@ -1659,12 +1900,8 @@ func (i *Config) GetNoProxy() string {
 	return i.getString(NoProxy)
 }
 
-// ActivatePublicAccessTripwire sets the security_tripwire_accessed_from_public_internet
-// config field to the provided IP address to indicate that stash has been accessed
-// from this public IP without authentication.
-func (i *Config) ActivatePublicAccessTripwire(requestIP string) error {
-	i.SetString(SecurityTripwireAccessedFromPublicInternet, requestIP)
-	return i.Write()
+func (i *Config) GetTrustedProxies() []string {
+	return i.getStringSlice(TrustedProxies)
 }
 
 func (i *Config) getPackageSources(key string) []*models.PackageSource {
@@ -1744,7 +1981,7 @@ func (i *Config) Validate() error {
 		}
 	}
 
-	if i.GetBlobsStorage() == BlobStorageTypeFilesystem && i.forKey(BlobsPath).String(BlobsPath) == "" {
+	if i.getBlobsStorage() == BlobStorageTypeFilesystem && i.forKey(BlobsPath).String(BlobsPath) == "" {
 		return MissingConfigError{
 			missingFields: []string{BlobsPath},
 		}
@@ -1774,7 +2011,15 @@ func (i *Config) setDefaultValues() {
 	i.setDefault(PreviewExcludeStart, previewExcludeStartDefault)
 	i.setDefault(PreviewExcludeEnd, previewExcludeEndDefault)
 	i.setDefault(PreviewAudio, previewAudioDefault)
+	i.setDefault(MaxMarkerPreviewDuration, maxMarkerPreviewDurationDefault)
+	i.setDefault(DefaultMarkerPreviewDuration, defaultMarkerPreviewDurationDefault)
 	i.setDefault(SoundOnPreview, false)
+
+	i.setDefault(UseCustomSpriteInterval, UseCustomSpriteIntervalDefault)
+	i.setDefault(SpriteInterval, SpriteIntervalDefault)
+	i.setDefault(MinimumSprites, MinimumSpritesDefault)
+	i.setDefault(MaximumSprites, MaximumSpritesDefault)
+	i.setDefault(SpriteScreenshotSize, spriteScreenshotSizeDefault)
 
 	i.setDefault(ThemeColor, DefaultThemeColor)
 
@@ -1782,9 +2027,6 @@ func (i *Config) setDefaultValues() {
 	i.setDefault(CreateImageClipsFromVideos, createImageClipsFromVideosDefault)
 
 	i.setDefault(Database, defaultDatabaseFilePath)
-
-	i.setDefault(dangerousAllowPublicWithoutAuth, dangerousAllowPublicWithoutAuthDefault)
-	i.setDefault(SecurityTripwireAccessedFromPublicInternet, securityTripwireAccessedFromPublicInternetDefault)
 
 	// Set generated to the metadata path for backwards compat
 	i.setDefault(Generated, i.main.String(Metadata))

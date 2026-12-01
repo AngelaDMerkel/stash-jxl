@@ -7,6 +7,7 @@ import { blobToBase64 } from "base64-blob";
 import { distance } from "src/utils/hamming";
 import { faCheckCircle } from "@fortawesome/free-regular-svg-icons";
 import {
+  faLink,
   faPlus,
   faTriangleExclamation,
   faXmark,
@@ -18,19 +19,21 @@ import { Icon } from "src/components/Shared/Icon";
 import { SuccessIcon } from "src/components/Shared/SuccessIcon";
 import { LoadingIndicator } from "src/components/Shared/LoadingIndicator";
 import { TagSelect } from "src/components/Shared/Select";
+import TextUtils from "src/utils/text";
 import { TruncatedText } from "src/components/Shared/TruncatedText";
 import { OperationButton } from "src/components/Shared/OperationButton";
 import * as FormUtils from "src/utils/form";
-import { stringToGender } from "src/utils/gender";
+import { genderList, stringToGender } from "src/utils/gender";
+import { sceneAgeFromDate } from "src/utils/scene";
 import { IScrapedScene, TaggerStateContext } from "../context";
 import { OptionalField } from "../IncludeButton";
 import { SceneTaggerModalsState } from "./sceneTaggerModals";
 import PerformerResult from "./PerformerResult";
 import StudioResult from "./StudioResult";
 import { useInitialState } from "src/hooks/state";
-import { getStashboxBase } from "src/utils/stashbox";
 import { ExternalLink } from "src/components/Shared/ExternalLink";
 import { compareScenesForSort } from "./utils";
+import { StashIDPill } from "src/components/Shared/StashID";
 
 const getDurationIcon = (matchPercentage: number) => {
   if (matchPercentage > 65)
@@ -62,8 +65,10 @@ const getDurationStatus = (
   if (!scene.duration && durations.length === 0) return "";
 
   const matchCount = durations.filter((duration) => duration <= 5).length;
+  const sceneDurationMatches =
+    !!scene.duration && Math.abs(scene.duration - stashDuration) < 5;
 
-  let match;
+  let match: JSX.Element | undefined;
   if (matchCount > 0)
     match = (
       <FormattedMessage
@@ -71,7 +76,7 @@ const getDurationStatus = (
         values={{ matchCount, durationsLength: durations.length }}
       />
     );
-  else if (scene.duration && Math.abs(scene.duration - stashDuration) < 5)
+  else if (sceneDurationMatches)
     match = <FormattedMessage id="component_tagger.results.fp_matches" />;
 
   const matchPercentage = (matchCount / durations.length) * 100;
@@ -79,7 +84,11 @@ const getDurationStatus = (
   if (match)
     return (
       <div className="font-weight-bold">
-        {getDurationIcon(matchPercentage)}
+        {sceneDurationMatches && matchCount === 0 ? (
+          <Icon className="SceneTaggerIcon text-success" icon={faCheckCircle} />
+        ) : (
+          getDurationIcon(matchPercentage)
+        )}
         {match}
       </div>
     );
@@ -132,21 +141,22 @@ const getFingerprintStatus = (
   scene: IScrapedScene,
   stashScene: GQL.SlimSceneDataFragment
 ) => {
-  const checksumMatch = scene.fingerprints?.some((f) =>
-    stashScene.files.some((ff) =>
-      ff.fingerprints.some(
-        (fp) =>
-          fp.value === f.hash && (fp.type === "oshash" || fp.type === "md5")
-      )
-    )
-  );
+  const oshashMatches =
+    scene.fingerprints?.filter(
+      (f) =>
+        f.algorithm === "OSHASH" &&
+        stashScene.files.some((ff) =>
+          ff.fingerprints.some(
+            (fp) => fp.type === "oshash" && fp.value === f.hash
+          )
+        )
+    ) ?? [];
 
-  const allPhashes = stashScene.files.reduce(
-    (pv: Pick<GQL.Fingerprint, "type" | "value">[], cv) => {
-      return [...pv, ...cv.fingerprints.filter((f) => f.type === "phash")];
-    },
-    []
-  );
+  const allPhashes: Pick<GQL.Fingerprint, "type" | "value">[] = [];
+
+  for (const file of stashScene.files) {
+    allPhashes.push(...file.fingerprints.filter((f) => f.type === "phash"));
+  }
 
   const phashMatches = matchPhashes(allPhashes, scene.fingerprints ?? []);
 
@@ -165,7 +175,22 @@ const getFingerprintStatus = (
     </div>
   );
 
-  if (checksumMatch || phashMatches.length > 0)
+  const oshashList = (
+    <div className="m-2">
+      {oshashMatches.map((fp) => (
+        <div key={fp.hash}>
+          <b>{fp.hash}</b>
+          {", "}
+          <FormattedMessage
+            id="component_tagger.results.hash_submissions"
+            values={{ count: fp.submissions }}
+          />
+        </div>
+      ))}
+    </div>
+  );
+
+  if (oshashMatches.length > 0 || phashMatches.length > 0)
     return (
       <div>
         {phashMatches.length > 0 && (
@@ -176,33 +201,35 @@ const getFingerprintStatus = (
               content={phashList}
               className="PHashPopover"
             >
-              {phashMatches.length > 1 ? (
-                <FormattedMessage
-                  id="component_tagger.results.phash_matches"
-                  values={{
-                    count: phashMatches.length,
-                  }}
-                />
-              ) : (
-                <FormattedMessage
-                  id="component_tagger.results.hash_matches"
-                  values={{
-                    hash_type: <FormattedMessage id="media_info.phash" />,
-                  }}
-                />
-              )}
+              <FormattedMessage
+                id="component_tagger.results.hash_matches"
+                values={{
+                  count: phashMatches.length,
+                  hash_type: <FormattedMessage id="media_info.phash" />,
+                }}
+              />
             </HoverPopover>
           </div>
         )}
-        {checksumMatch && (
+        {oshashMatches.length > 0 && (
           <div className="font-weight-bold">
-            <SuccessIcon className="mr-2" />
-            <FormattedMessage
-              id="component_tagger.results.hash_matches"
-              values={{
-                hash_type: <FormattedMessage id="media_info.checksum" />,
-              }}
-            />
+            <SuccessIcon className="SceneTaggerIcon" />
+            <HoverPopover
+              placement="bottom"
+              content={oshashList}
+              className="PHashPopover"
+            >
+              <FormattedMessage
+                id="component_tagger.results.hash_matches"
+                values={{
+                  count: oshashMatches.reduce(
+                    (sum, fp) => sum + fp.submissions,
+                    0
+                  ),
+                  hash_type: <FormattedMessage id="media_info.oshash" />,
+                }}
+              />
+            </HoverPopover>
           </div>
         )}
       </div>
@@ -232,27 +259,25 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
     createNewStudio,
     updateStudio,
     linkStudio,
+    updateTag,
     resolveScene,
     currentSource,
     saveScene,
   } = React.useContext(TaggerStateContext);
 
+  const performerGenders = config.performerGenders || genderList;
+
   const performers = useMemo(
     () =>
       scene.performers?.filter((p) => {
-        if (!config.showMales) {
-          return (
-            !p.gender || stringToGender(p.gender, true) !== GQL.GenderEnum.Male
-          );
-        }
-        return true;
+        const gender = p.gender ? stringToGender(p.gender, true) : undefined;
+        return !gender || performerGenders.includes(gender);
       }) ?? [],
-    [config, scene]
+    [scene, performerGenders]
   );
 
-  const { createPerformerModal, createStudioModal } = React.useContext(
-    SceneTaggerModalsState
-  );
+  const { createPerformerModal, createStudioModal, createTagModal } =
+    React.useContext(SceneTaggerModalsState);
 
   const getInitialTags = useCallback(() => {
     const stashSceneTags = stashScene.tags.map((t) => t.id);
@@ -292,25 +317,24 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
   );
 
   // map of original performer to id
-  const [performerIDs, setPerformerIDs] = useState<(string | undefined)[]>(
-    getInitialPerformers()
-  );
+  const [performerIDs, setPerformerIDs, setInitialPerformerIDs] =
+    useInitialState<(string | undefined)[]>(getInitialPerformers());
 
-  const [studioID, setStudioID] = useState<string | undefined>(
-    getInitialStudio()
-  );
+  const [studioID, setStudioID, setInitialStudioID] = useInitialState<
+    string | undefined
+  >(getInitialStudio());
 
   useEffect(() => {
     setInitialTagIDs(getInitialTags());
   }, [getInitialTags, setInitialTagIDs]);
 
   useEffect(() => {
-    setPerformerIDs(getInitialPerformers());
-  }, [getInitialPerformers]);
+    setInitialPerformerIDs(getInitialPerformers());
+  }, [getInitialPerformers, setInitialPerformerIDs]);
 
   useEffect(() => {
-    setStudioID(getInitialStudio());
-  }, [getInitialStudio]);
+    setInitialStudioID(getInitialStudio());
+  }, [getInitialStudio, setInitialStudioID]);
 
   useEffect(() => {
     async function doResolveScene() {
@@ -326,15 +350,6 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
       doResolveScene();
     }
   }, [isActive, loading, stashScene, index, resolveScene, scene]);
-
-  const stashBoxBaseURL = currentSource?.sourceInput.stash_box_endpoint
-    ? getStashboxBase(currentSource.sourceInput.stash_box_endpoint)
-    : undefined;
-  const stashBoxURL = useMemo(() => {
-    if (stashBoxBaseURL) {
-      return `${stashBoxBaseURL}scenes/${scene.remote_site_id}`;
-    }
-  }, [scene, stashBoxBaseURL]);
 
   const setExcludedField = (name: string, value: boolean) =>
     setExcludedFields({
@@ -358,7 +373,7 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
       return remoteField;
     }
 
-    let imgData;
+    let imgData: string | undefined;
     if (!excludedFields.cover_image && config.setCoverImage) {
       const imgurl = scene.image;
       if (imgurl) {
@@ -383,6 +398,11 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
       title: resolveField("title", stashScene.title, scene.title),
       details: resolveField("details", stashScene.details, scene.details),
       date: resolveField("date", stashScene.date, scene.date),
+      production_date: resolveField(
+        "production_date",
+        stashScene.production_date,
+        scene.production_date
+      ),
       performer_ids: uniq(
         stashScene.performers.map((p) => p.id).concat(filteredPerformerIDs)
       ),
@@ -441,6 +461,51 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
     });
   }
 
+  async function onCreateTag(
+    t: GQL.ScrapedTag,
+    createInput?: GQL.TagCreateInput
+  ) {
+    const toCreate: GQL.TagCreateInput = createInput ?? {
+      name: t.name,
+      description: t.description ?? undefined,
+      aliases: t.alias_list?.filter((a) => a) ?? undefined,
+    };
+
+    // If the tag has a remote_site_id and we have an endpoint, include the stash_id
+    const endpoint = currentSource?.sourceInput.stash_box_endpoint;
+    if (!createInput && t.remote_site_id && endpoint) {
+      toCreate.stash_ids = [
+        {
+          endpoint: endpoint,
+          stash_id: t.remote_site_id,
+        },
+      ];
+    }
+
+    const newTagID = await createNewTag(t, toCreate);
+    if (newTagID !== undefined) {
+      setTagIDs([...tagIDs, newTagID]);
+    }
+  }
+
+  async function onUpdateTag(
+    t: GQL.ScrapedTag,
+    updateInput: GQL.TagUpdateInput
+  ) {
+    await updateTag(t, updateInput);
+    setTagIDs(uniq([...tagIDs, updateInput.id]));
+  }
+
+  function showTagModal(t: GQL.ScrapedTag) {
+    createTagModal(t, (result) => {
+      if (result.create) {
+        onCreateTag(t, result.create);
+      } else if (result.update) {
+        onUpdateTag(t, result.update);
+      }
+    });
+  }
+
   async function studioModalCallback(
     studio: GQL.ScrapedStudio,
     toCreate?: GQL.StudioCreateInput,
@@ -475,6 +540,7 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
     cover_image: "cover_image",
     title: "title",
     date: "date",
+    production_date: "production_date",
     url: "url",
     details: "details",
     studio: "studio",
@@ -494,11 +560,20 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
             }
             setExclude={(v) => setExcludedField(fields.cover_image, v)}
           >
-            <img
-              src={scene.image}
-              alt=""
-              className="align-self-center scene-image"
-            />
+            <div className="scene-image-overlay-container">
+              <img
+                src={scene.image}
+                alt=""
+                className="align-self-center scene-image"
+              />
+              {!!scene.duration && (
+                <div className="scene-specs-overlay">
+                  <span className="overlay-duration">
+                    {TextUtils.secondsToTimestamp(scene.duration)}
+                  </span>
+                </div>
+              )}
+            </div>
           </OptionalField>
         </div>
       );
@@ -591,6 +666,23 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
     }
   };
 
+  // labelled, unlike the date field above it, so that the two dates rendered
+  // next to each other can be told apart
+  const maybeRenderProductionDateField = () => {
+    if (isActive && scene.production_date) {
+      return (
+        <h5>
+          <OptionalField
+            exclude={excludedFields[fields.production_date]}
+            setExclude={(v) => setExcludedField(fields.production_date, v)}
+          >
+            <FormattedMessage id="production_date" />: {scene.production_date}
+          </OptionalField>
+        </h5>
+      );
+    }
+  };
+
   const maybeRenderDirector = () => {
     if (scene.director) {
       return (
@@ -641,16 +733,20 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
   };
 
   const maybeRenderStashBoxID = () => {
-    if (scene.remote_site_id && stashBoxURL) {
+    if (scene.remote_site_id && currentSource?.sourceInput.stash_box_endpoint) {
       return (
         <div className="scene-details">
           <OptionalField
             exclude={excludedFields[fields.stash_ids]}
             setExclude={(v) => setExcludedField(fields.stash_ids, v)}
           >
-            <ExternalLink href={stashBoxURL}>
-              {scene.remote_site_id}
-            </ExternalLink>
+            <StashIDPill
+              linkType="scenes"
+              stashID={{
+                endpoint: currentSource?.sourceInput.stash_box_endpoint,
+                stash_id: scene.remote_site_id,
+              }}
+            />
           </OptionalField>
         </div>
       );
@@ -684,6 +780,17 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
     setPerformerIDs(newPerformerIDs);
   }
 
+  // the value the scene will end up with for a date field: the scraped value,
+  // unless it is empty or the user has excluded it, in which case the scene
+  // keeps the value it already has
+  function resolvedDate(
+    scrapedValue: string | undefined | null,
+    stashValue: string | undefined | null,
+    excluded: boolean
+  ) {
+    return !scrapedValue || excluded ? stashValue : scrapedValue;
+  }
+
   const renderPerformerField = () => (
     <div className="mt-2">
       <div>
@@ -701,25 +808,24 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
                 currentSource?.sourceInput.stash_box_endpoint ?? undefined
               }
               key={`${performer.name ?? performer.remote_site_id ?? ""}`}
-              ageFromDate={
-                !scene.date || excludedFields.date
-                  ? stashScene.date
-                  : scene.date
-              }
+              ageFromDate={sceneAgeFromDate(
+                resolvedDate(
+                  scene.production_date,
+                  stashScene.production_date,
+                  excludedFields[fields.production_date]
+                ),
+                resolvedDate(
+                  scene.date,
+                  stashScene.date,
+                  excludedFields[fields.date]
+                )
+              )}
             />
           ))}
         </Form.Group>
       </div>
     </div>
   );
-
-  async function onCreateTag(t: GQL.ScrapedTag) {
-    const toCreate: GQL.TagCreateInput = { name: t.name };
-    const newTagID = await createNewTag(t, toCreate);
-    if (newTagID !== undefined) {
-      setTagIDs([...tagIDs, newTagID]);
-    }
-  }
 
   function maybeRenderTagsField() {
     if (!config.setTags) return;
@@ -754,8 +860,23 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
             }}
           >
             {t.name}
-            <Button className="minimal ml-2">
+            <Button
+              className="minimal ml-2"
+              title={intl.formatMessage({ id: "actions.create" })}
+            >
               <Icon className="fa-fw" icon={faPlus} />
+            </Button>
+            <Button
+              className="minimal"
+              onClick={(e) => {
+                showTagModal(t);
+                e.stopPropagation();
+              }}
+              title={intl.formatMessage({
+                id: "component_tagger.verb_link_existing",
+              })}
+            >
+              <Icon className="fa-fw" icon={faLink} />
             </Button>
           </Badge>
         ))}
@@ -787,6 +908,7 @@ const StashSearchResult: React.FC<IStashSearchResultProps> = ({
 
             {maybeRenderStudioCode()}
             {maybeRenderDateField()}
+            {maybeRenderProductionDateField()}
             {getDurationStatus(scene, stashSceneFile?.duration)}
             {getFingerprintStatus(scene, stashScene)}
           </div>
@@ -858,9 +980,9 @@ export const SceneSearchResults: React.FC<ISceneSearchResults> = ({
   return (
     <ul className="pl-0 mt-3 mb-0">
       {scenes.map((s, i) => (
-        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions, react/no-array-index-key
+        // XXbiome-ignore jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions, react/no-array-index-key: intentional
         <li
-          // eslint-disable-next-line react/no-array-index-key
+          // XXbiome-ignore react/no-array-index-key: intentional
           key={i}
           onClick={() => setSelectedResult(i)}
           className={getClassName(i)}
